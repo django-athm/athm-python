@@ -31,6 +31,8 @@ client = ATHMovilClient(public_token="YOUR_PUBLIC_TOKEN")
 
 # Create payment
 payment = client.create_payment(
+    metadata1="Order-123",
+    metadata2="Web",
     total="5.00",
     phone_number="7875551234",
     items=[
@@ -55,7 +57,7 @@ print(f"Payment completed! Reference: {result.data.reference_number}")
 
 - **Type-safe**: Full type hints and Pydantic validation
 - **Simple API**: Pythonic interface, sensible defaults
-- **Automatic retries**: Built-in exponential backoff
+- **Automatic retries**: Exponential backoff for connection failures and payment status checks
 - **Comprehensive errors**: Specific exceptions for each error type
 - **Well-tested**: Comprehensive test suite with high coverage
 
@@ -68,7 +70,7 @@ print(f"Payment completed! Reference: {result.data.reference_number}")
 
 ## Requirements
 
-- Python 3.10+
+- Python 3.11+
 - ATH Business account with API credentials
 
 ## Links

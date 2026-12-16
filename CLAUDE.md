@@ -14,7 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
 # Install dependencies with dev extras
-uv sync --all-extras --dev
+uv sync --locked
 
 # Install pre-commit hooks
 pre-commit install
@@ -32,19 +32,14 @@ uv run pytest --cov=athm --cov-report=term-missing --cov-report=html
 uv run pytest tests/unit/test_client.py
 
 # Run specific test function
-uv run pytest tests/unit/test_client.py::test_create_payment
+uv run pytest tests/unit/test_client.py::test_checkout
 
 # Run with verbose output
 uv run pytest -v
 
-# Skip integration tests (default behavior)
-uv run pytest -m "not integration"
-
-# Run integration tests only
-uv run pytest -m integration
 ```
 
-**Important**: Coverage threshold is 95% minimum (configured in pyproject.toml). The CI enforces 100% coverage.
+**Important**: Coverage threshold is 95% minimum (configured in pyproject.toml).
 
 ### Code Quality
 ```bash
@@ -138,7 +133,7 @@ Webhook documentation: https://github.com/evertec/athmovil-webhooks
 
 ### Key Design Patterns
 
-- **Automatic Retries**: Network errors and timeouts automatically retry up to `max_retries` (default: 3) with exponential backoff
+- **Automatic Retries**: Connection failures and transient status lookup failures retry up to `max_retries` (default: 3) with exponential backoff
 - **Context Manager**: Use `with ATHMovilClient(...) as client:` for automatic cleanup
 - **Lazy Client Init**: The httpx.Client is only created when first needed (via `sync_client` property)
 - **Token Storage**: Auth tokens are stored in `_auth_tokens` dict after create_payment, retrieved automatically in authorize_payment
@@ -148,7 +143,7 @@ Webhook documentation: https://github.com/evertec/athmovil-webhooks
 
 This library uses strict mypy configuration:
 - All functions have complete type hints
-- Uses `typing-extensions` for Python 3.10 compatibility (`Self` type)
+- Uses `typing.Self` (`Self` type)
 - Pydantic provides runtime validation
 - Custom TypedDicts in `athm/types.py` for headers and JSON objects
 
@@ -157,8 +152,6 @@ This library uses strict mypy configuration:
 ### Testing
 - Mock external API calls using `pytest-httpx`
 - Unit tests in `tests/unit/`
-- Integration tests should be marked with `@pytest.mark.integration`
-- Use fixtures from `tests/conftest.py` for common test data
 - Test both success and error cases
 
 ### Error Handling
@@ -203,7 +196,7 @@ Types: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`
 
 - Minimum payment amount: $1.00
 - Maximum payment amount: $1,500.00
-- Minimum timeout: 120 seconds
+- Payment timeout: 120–600 seconds
 - Maximum metadata length: 40 characters
 - Maximum refund message length: 50 characters
 - Phone numbers: Must be 10 digits (Puerto Rico format)

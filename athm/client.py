@@ -2,11 +2,10 @@
 
 import json
 import time
-from typing import Any
+from typing import Any, Self
 
 import httpx
 from pydantic import ValidationError as PydanticValidationError
-from typing_extensions import Self
 
 from athm.constants import (
     BASE_URL,
@@ -100,14 +99,11 @@ class ATHMovilClient:
 
     def __enter__(self) -> Self:
         """Enter context manager."""
-        self._sync_client = self._create_client()
         return self
 
     def __exit__(self, *args: Any) -> None:
         """Exit context manager."""
-        if self._sync_client:
-            self._sync_client.close()
-            self._sync_client = None
+        self.close()
 
     @property
     def sync_client(self) -> httpx.Client:
@@ -116,22 +112,18 @@ class ATHMovilClient:
             self._sync_client = self._create_client()
         return self._sync_client
 
-    def _prepare_headers(self, auth_token: str | None = None) -> dict[str, str]:
-        headers = DEFAULT_HEADERS.copy()
-        if auth_token:
-            headers["Authorization"] = f"Bearer {auth_token}"
-        return headers
-
     def _handle_response(self, response: httpx.Response) -> dict[str, Any]:
         try:
             data: dict[str, Any] = response.json()
-        except json.JSONDecodeError as e:
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
             raise NetworkError(
                 f"Invalid JSON response: {e}",
                 status_code=response.status_code,
             ) from e
 
-        if response.status_code >= 400 or data.get("status") == "error":
+        if not isinstance(data, dict):
+            raise NetworkError("Expected a JSON object", status_code=response.status_code)
+        if not response.is_success or data.get("status") == "error":
             raise create_exception_from_response(data, response.status_code)
 
         return data
@@ -142,30 +134,29 @@ class ATHMovilClient:
         endpoint: str,
         json_data: dict[str, Any] | None = None,
         headers: dict[str, str] | None = None,
-        retries: int = 0,
     ) -> dict[str, Any]:
-        headers = headers or self._prepare_headers()
 
-        try:
-            response = self.sync_client.request(
-                method=method,
-                url=endpoint,
-                json=json_data,
-                headers=headers,
-            )
-            return self._handle_response(response)
-
-        except (httpx.TimeoutException, httpx.NetworkError) as e:
-            if retries < self.max_retries:
-                backoff = 2**retries
-                time.sleep(backoff)
-                return self._make_request(method, endpoint, json_data, headers, retries + 1)
-
-            error_class = TimeoutError if isinstance(e, httpx.TimeoutException) else NetworkError
-            raise error_class(f"{type(e).__name__}: {e}") from e
-
-        except httpx.HTTPError as e:
-            raise NetworkError(f"HTTP error: {e}") from e
+        retries = 0
+        while True:
+            try:
+                response = self.sync_client.request(
+                    method, endpoint, json=json_data, headers=headers
+                )
+                return self._handle_response(response)
+            except (httpx.TimeoutException, httpx.NetworkError) as exc:
+                # A lost response does not mean that a charge or refund failed.
+                safe = endpoint == ENDPOINTS["find_payment"] or isinstance(
+                    exc, httpx.ConnectError | httpx.ConnectTimeout
+                )
+                if not safe or retries >= self.max_retries:
+                    error = (
+                        TimeoutError if isinstance(exc, httpx.TimeoutException) else NetworkError
+                    )
+                    raise error(f"{type(exc).__name__}: {exc}") from exc
+                time.sleep(2**retries)
+                retries += 1
+            except httpx.HTTPError as exc:
+                raise NetworkError(f"HTTP error: {exc}") from exc
 
     def create_payment(
         self,
@@ -180,7 +171,7 @@ class ATHMovilClient:
             total: Total amount (1.00 to 1500.00)
             phone_number: Customer phone number (10 digits)
             items: List of payment items
-            **kwargs: Additional payment fields (tax, subtotal, metadata1, metadata2, timeout)
+            **kwargs: Required metadata1 and metadata2, optional tax, subtotal and timeout.
 
         Returns:
             PaymentResponse with ecommerce_id and auth_token
@@ -200,11 +191,12 @@ class ATHMovilClient:
         except PydanticValidationError as e:
             raise ValidationError.from_pydantic(e, context="payment request") from e
 
-        response = self._make_request(
-            "POST",
-            ENDPOINTS["payment"],
-            json_data=request_data.model_dump(by_alias=True, exclude_none=True),
-        )
+        payload = request_data.model_dump(by_alias=True, exclude_none=True)
+        # Evertec requires both item keys even when their values are null.
+        for item in payload["items"]:
+            item.setdefault("tax", None)
+            item.setdefault("metadata", None)
+        response = self._make_request("POST", ENDPOINTS["payment"], json_data=payload)
 
         payment_response = PaymentResponse(**response)
         self._auth_tokens[payment_response.data.ecommerce_id] = payment_response.data.auth_token
@@ -260,12 +252,11 @@ class ATHMovilClient:
                 "No auth token available. Create payment first or provide auth_token."
             )
 
-        headers = self._prepare_headers(auth_token=token)
+        headers = {"Authorization": f"Bearer {token}"}
 
         response = self._make_request(
             "POST",
             ENDPOINTS["authorization"],
-            json_data={},
             headers=headers,
         )
 
@@ -304,7 +295,7 @@ class ATHMovilClient:
         except PydanticValidationError as e:
             raise ValidationError.from_pydantic(e, context="phone number") from e
 
-        headers = self._prepare_headers(auth_token=token)
+        headers = {"Authorization": f"Bearer {token}"}
 
         response = self._make_request(
             "PUT",
@@ -412,8 +403,10 @@ class ATHMovilClient:
             >>> client.wait_for_confirmation(payment.data.ecommerce_id)
             >>> result = client.authorize_payment(payment.data.ecommerce_id)
         """
-        elapsed = 0.0
-        while elapsed < timeout:
+        if polling_interval <= 0:
+            raise ValueError("polling_interval must be positive")
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
             status = self.find_payment(ecommerce_id)
 
             if status.data and status.data.ecommerce_status == TransactionStatus.CONFIRM:
@@ -424,8 +417,7 @@ class ATHMovilClient:
                     error_code="PAYMENT_CANCELLED",
                 )
 
-            time.sleep(polling_interval)
-            elapsed += polling_interval
+            time.sleep(max(0, min(polling_interval, deadline - time.monotonic())))
 
         raise TimeoutError(
             f"Payment not confirmed within {timeout} seconds",
@@ -508,15 +500,4 @@ class ATHMovilClient:
         # Webhook subscription uses a different base URL than the payment API
         url = f"{WEBHOOK_BASE_URL}{WEBHOOK_SUBSCRIBE_ENDPOINT}"
 
-        try:
-            response = httpx.post(
-                url,
-                json=request.model_dump(by_alias=True),
-                headers=DEFAULT_HEADERS,
-                timeout=self.timeout,
-            )
-            return self._handle_response(response)
-        except httpx.TimeoutException as e:
-            raise TimeoutError(f"Webhook subscription request timed out: {e}") from e
-        except httpx.HTTPError as e:
-            raise NetworkError(f"HTTP error during webhook subscription: {e}") from e
+        return self._make_request("POST", url, json_data=request.model_dump(by_alias=True))

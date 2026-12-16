@@ -35,6 +35,9 @@ client = ATHMovilClient(public_token="...")
 
 try:
     payment = client.create_payment(
+        metadata1="Order-123",
+        metadata2="Web",
+        items=[],
         total="50.00",
         phone_number="7875551234",
         subtotal="50.00",
@@ -127,6 +130,8 @@ Invalid input data (amounts, phone numbers, metadata).
 ```python
 try:
     payment = client.create_payment(
+        metadata2="Web",
+        items=[],
         total="50.00",
         phone_number="7875551234",
         subtotal="50.00",
@@ -137,6 +142,8 @@ except ValidationError as e:
     if "BTRA_0038" in str(e):
         # Metadata too long, truncate and retry
         payment = client.create_payment(
+            metadata2="Web",
+            items=[],
             total="50.00",
             phone_number="7875551234",
             subtotal="50.00",
@@ -219,204 +226,12 @@ except ATHMovilError as e:
 
 ### Network Errors
 
-Connection and communication issues.
-
-| Error Code | Description | Solution |
-|------------|-------------|----------|
-| `BTRA_9998` | Communication error with ATH Móvil services | Retry request, check network connectivity |
-
-**Recovery Strategy:**
-```python
-import time
-
-max_retries = 3
-for attempt in range(max_retries):
-    try:
-        payment = client.create_payment(...)
-        break
-    except NetworkError as e:
-        if attempt < max_retries - 1:
-            wait = 2 ** attempt  # Exponential backoff
-            print(f"Network error, retrying in {wait}s...")
-            time.sleep(wait)
-        else:
-            print("Network error persists after retries")
-            raise
-```
-
-### Internal Server Errors
-
-ATH Móvil server issues.
-
-| Error Code | Description | Solution |
-|------------|-------------|----------|
-| `BTRA_9999` | Internal server error | Wait and retry, contact ATH support if persists |
-
-**Recovery Strategy:**
-```python
-try:
-    payment = client.create_payment(...)
-except InternalServerError as e:
-    # ATH Móvil server issue, retry with backoff
-    print("Server error, will retry shortly")
-    time.sleep(5)
-    payment = client.create_payment(...)  # Retry once
-```
-
-## Complete Error Handling Pattern
-
-Here's a production-ready error handling pattern:
-
-```python
-from athm import (
-    ATHMovilClient,
-    AuthenticationError,
-    ValidationError,
-    TransactionError,
-    TimeoutError,
-    NetworkError,
-    InternalServerError,
-    ATHMovilError
-)
-import time
-from typing import Optional
-
-
-def create_payment_with_retry(
-    client: ATHMovilClient,
-    amount: str,
-    phone_number: str,
-    max_retries: int = 3
-) -> Optional[str]:
-    """
-    Create payment with comprehensive error handling.
-
-    Returns ecommerce_id on success, None on unrecoverable error.
-    """
-    for attempt in range(max_retries):
-        try:
-            payment = client.create_payment(
-                total=amount,
-                phone_number=phone_number,
-                subtotal=amount,
-                tax="0.00",
-                items=[{"name": "Item", "description": "Description", "quantity": "1", "price": amount}]
-            )
-            return payment.data.ecommerce_id
-
-        except ValidationError as e:
-            # Invalid data - don't retry, fix input
-            print(f"Validation error: {e}")
-            if "BTRA_0001" in str(e):
-                print("Amount too low (min $1.00)")
-            elif "BTRA_0004" in str(e):
-                print("Amount too high (max $1500.00)")
-            elif "BTRA_0038" in str(e):
-                print("Metadata too long (max 40 chars)")
-            return None
-
-        except AuthenticationError as e:
-            # Invalid token - don't retry, need new token
-            print(f"Authentication error: {e}")
-            print("Check your PUBLIC_TOKEN configuration")
-            return None
-
-        except NetworkError as e:
-            # Network issue - retry with backoff
-            if attempt < max_retries - 1:
-                wait = 2 ** attempt
-                print(f"Network error, retry {attempt + 1}/{max_retries} in {wait}s")
-                time.sleep(wait)
-                continue
-            print("Network error persists, giving up")
-            return None
-
-        except InternalServerError as e:
-            # Server error - retry with backoff
-            if attempt < max_retries - 1:
-                wait = 5
-                print(f"Server error, retry {attempt + 1}/{max_retries} in {wait}s")
-                time.sleep(wait)
-                continue
-            print("Server error persists, giving up")
-            return None
-
-        except TimeoutError as e:
-            # Timeout - retry
-            if attempt < max_retries - 1:
-                print(f"Timeout, retry {attempt + 1}/{max_retries}")
-                continue
-            print("Timeout persists, giving up")
-            return None
-
-        except ATHMovilError as e:
-            # Other errors
-            print(f"ATH Móvil error: {e}")
-            print(f"Error code: {e.error_code}")
-            return None
-
-    return None
-
-
-def complete_payment_flow(
-    client: ATHMovilClient,
-    amount: str,
-    phone_number: str
-) -> Optional[str]:
-    """
-    Complete payment flow with error handling.
-
-    Returns reference_number on success.
-    """
-    # 1. Create payment
-    ecommerce_id = create_payment_with_retry(client, amount, phone_number)
-    if not ecommerce_id:
-        return None
-
-    try:
-        # 2. Wait for confirmation
-        client.wait_for_confirmation(ecommerce_id, timeout=300)
-
-        # 3. Authorize payment
-        result = client.authorize_payment(ecommerce_id)
-        return result.data.reference_number
-
-    except TimeoutError:
-        print("Customer didn't confirm, cancelling")
-        client.cancel_payment(ecommerce_id)
-        return None
-    except TransactionError as e:
-        print(f"Transaction error: {e}")
-        return None
-    except Exception as e:
-        # Unexpected error, try to clean up
-        print(f"Unexpected error: {e}")
-        try:
-            client.cancel_payment(ecommerce_id)
-        except:
-            pass  # Best effort cleanup
-        return None
-
-
-# Usage
-if __name__ == "__main__":
-    client = ATHMovilClient(public_token="...")
-
-    try:
-        ref = complete_payment_flow(
-            client,
-            amount="25.00",
-            phone_number="7875551234"
-        )
-
-        if ref:
-            print(f"Payment successful: {ref}")
-        else:
-            print("Payment failed")
-
-    finally:
-        client.close()
-```
+The SDK retries connection failures and transient network failures during
+`find_payment`. A timeout after sending a payment, authorization, cancellation,
+or refund leaves the outcome unknown. Check the transaction with
+`find_payment(ecommerce_id)` or reconcile with the merchant account before
+submitting another request. The same precaution applies to communication
+errors (`BTRA_9998`) and server errors (`BTRA_9999`).
 
 ## Logging Errors
 
@@ -435,6 +250,9 @@ client = ATHMovilClient(public_token="...")
 
 try:
     payment = client.create_payment(
+        metadata1="Order-123",
+        metadata2="Web",
+        items=[],
         total="50.00",
         phone_number="7875551234",
         subtotal="50.00",
@@ -474,71 +292,10 @@ except ATHMovilError as e:
         "payment_creation_failed",
         error_code=e.error_code,
         error_type=type(e).__name__,
-        retryable=isinstance(e, (NetworkError, InternalServerError, TimeoutError))
     )
 ```
 
-## Testing Error Scenarios
-
-### Mock Errors for Testing
-
-```python
-from unittest.mock import Mock, patch
-from athm import ATHMovilClient, ValidationError
-
-def test_amount_too_high():
-    client = ATHMovilClient(public_token="test")
-
-    with patch.object(client, '_make_request') as mock_request:
-        # Mock API error response
-        mock_request.side_effect = ValidationError(
-            "Amount exceeds maximum limit",
-            error_code="BTRA_0004",
-            status_code=400
-        )
-
-        with pytest.raises(ValidationError) as exc_info:
-            client.create_payment(
-                total="2000.00",  # Over limit
-                phone_number="7875551234",
-                subtotal="2000.00",
-                tax="0.00"
-            )
-
-        assert exc_info.value.error_code == "BTRA_0004"
-```
-
-## Common Scenarios
-
-### Scenario: Amount Validation
-
-```python
-from decimal import Decimal
-
-def validate_amount(amount: str) -> str:
-    """Validate and format amount before payment."""
-    decimal_amount = Decimal(amount)
-
-    if decimal_amount < Decimal("1.00"):
-        raise ValueError("Amount must be at least $1.00")
-    elif decimal_amount > Decimal("1500.00"):
-        raise ValueError("Amount cannot exceed $1,500.00")
-
-    # Format to 2 decimals
-    return f"{decimal_amount:.2f}"
-
-# Usage
-try:
-    validated = validate_amount("50")  # "50.00"
-    payment = client.create_payment(
-        total=validated,
-        ...
-    )
-except ValueError as e:
-    print(f"Invalid amount: {e}")
-```
-
-### Scenario: Polling Timeout
+## Polling Timeout
 
 ```python
 from athm import TimeoutError
@@ -560,7 +317,7 @@ except TimeoutError:
         client.cancel_payment(ecommerce_id)
 ```
 
-### Scenario: Refund Errors
+## Refund Errors
 
 ```python
 from athm import TransactionError

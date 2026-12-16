@@ -20,7 +20,7 @@ A modern, type-safe Python library for the ATH Móvil payment platform.
 - Simple synchronous client
 - Strict type safety with mypy
 - Pydantic data validation
-- Automatic retries with exponential backoff
+- Retries for connection failures and payment status checks
 - Comprehensive error handling
 
 ## Installation
@@ -40,10 +40,11 @@ uv add athm
 ```python
 from athm import ATHMovilClient
 
-# Note: private token is only required for processing refunds
+# Note: private token is required for refunds and webhook subscriptions
 client = ATHMovilClient(public_token="your_public_token", private_token="your_private_token")
 
 payment = client.create_payment(
+    metadata2="Web",
     total="5.00",
     phone_number="7875551234",
     metadata1="Order #123",
@@ -76,8 +77,10 @@ refund_result = client.refund_payment(
 Get your credentials from your ATH Business account settings.
 
 ```python
+import os
+
 client = ATHMovilClient(
-    public_token=os.getenv("ATHM_PUBLIC_TOKEN"),
+    public_token=os.environ["ATHM_PUBLIC_TOKEN"],
     private_token=os.getenv("ATHM_PRIVATE_TOKEN"),  # Required for refunds
 )
 ```
@@ -100,6 +103,8 @@ from athm.exceptions import ValidationError, ATHMovilError
 
 try:
     payment = client.create_payment(
+        metadata1="Order-123",
+        metadata2="Web",
         total="5.00",
         phone_number="7875551234",  # Customer's phone number with ATH Móvil account
         items=[{"name": "Test", "description": "Test", "quantity": "1", "price": "5.00"}],
@@ -115,6 +120,8 @@ except ATHMovilError as e:
 ```python
 with ATHMovilClient(public_token="token") as client:
     payment = client.create_payment(
+        metadata1="Order-123",
+        metadata2="Web",
         total="5.00",
         phone_number="7875551234",  # Customer's phone number with ATH Móvil account
         items=[{"name": "Test", "description": "Test", "quantity": "1", "price": "5.00"}],
@@ -183,7 +190,7 @@ async def handle_webhook(request: Request):
 ```bash
 git clone https://github.com/django-athm/athm-python.git
 cd athm-python
-uv sync --all-extras --dev
+uv sync --locked
 uv run pytest
 ```
 
@@ -197,7 +204,7 @@ uv run mypy athm
 
 ## Requirements
 
-- Python 3.10+
+- Python 3.11+
 - httpx
 - pydantic
 

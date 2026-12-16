@@ -40,9 +40,10 @@ client = ATHMovilClient(public_token=os.getenv("ATHM_PUBLIC_TOKEN"))
 
 # Create payment
 payment = client.create_payment(
+    metadata2="Web",
     total="5.00",
     phone_number="7875551234",  # Customer's phone
-    metadata1="Order #12345",  # Optional: your reference
+    metadata1="Order #12345",
     items=[{
         "name": "Product Name",
         "description": "Product description",
@@ -119,6 +120,8 @@ from athm import (
 try:
     # Create payment
     payment = client.create_payment(
+        metadata1="Order-123",
+        metadata2="Web",
         total="5.00",
         phone_number="7875551234",
         items=[{
@@ -164,6 +167,7 @@ def process_payment(amount: str, phone_number: str, order_id: str) -> str | None
     try:
         # 1. Create payment
         payment = client.create_payment(
+            metadata2="Web",
             total=amount,
             phone_number=phone_number,
             metadata1=f"Order {order_id}",

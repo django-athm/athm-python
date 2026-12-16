@@ -1,9 +1,9 @@
 """Constants and error codes for ATH Móvil API."""
 
-from enum import Enum
+from enum import StrEnum
 
 
-class ErrorCode(str, Enum):
+class ErrorCode(StrEnum):
     """ATH Móvil API error codes."""
 
     TOKEN_INVALID_HEADER = "token.invalid.header"

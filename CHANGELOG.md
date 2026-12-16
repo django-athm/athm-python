@@ -6,9 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-_Initial release - see Unreleased section above for features_
+## Unreleased
 
-[Unreleased]: https://github.com/django-athm/athm-python/compare/v0.1.0...HEAD
+- Require Python 3.11+, HTTPX 0.28.1+ and Pydantic 2.11+. Use uv dependency groups for development.
+- Avoid replaying writes after ambiguous network failures. Count request time when polling.
+- Enforce the 120–600 second payment expiry and reject fractional cents in totals and refunds.
+- Send nullable item keys, accept both daily transaction ID spellings and preserve webhook inputs.
+
+[Unreleased]: https://github.com/django-athm/athm-python/compare/v0.4.1...HEAD
 [0.1.0]: https://github.com/django-athm/athm-python/releases/tag/v0.1.0
 
 

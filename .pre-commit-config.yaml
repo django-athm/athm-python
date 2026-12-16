@@ -15,29 +15,31 @@ repos:
       - id: mixed-line-ending
         args: [--fix=lf]
 
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.14.5
+  - repo: local
     hooks:
       - id: ruff-check
+        name: ruff-check
+        language: system
+        entry: uv run --locked ruff check --fix
+        types: [python]
       - id: ruff-format
-
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.18.1
-    hooks:
+        name: ruff-format
+        language: system
+        entry: uv run --locked ruff format
+        types: [python]
       - id: mypy
-        additional_dependencies: [pydantic, httpx]
-        args: [--strict, --ignore-missing-imports]
+        name: mypy
+        language: system
+        entry: uv run --locked mypy athm
         files: ^athm/
-
-  - repo: https://github.com/commitizen-tools/commitizen
-    rev: v4.10.0
-    hooks:
-      - id: commitizen
-        stages: [commit-msg]
-
-  - repo: https://github.com/pycqa/bandit
-    rev: 1.8.6
-    hooks:
+        pass_filenames: false
       - id: bandit
-        args: ["-ll"]
-        files: ^athm/
+        name: bandit
+        language: system
+        entry: uv run --locked bandit -ll
+        files: ^athm/.*\.py$
+      - id: commitizen
+        name: commitizen
+        language: system
+        entry: uv run --locked cz check --commit-msg-file
+        stages: [commit-msg]

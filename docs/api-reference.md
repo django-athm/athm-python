@@ -29,7 +29,7 @@ client = ATHMovilClient(
 - `private_token` (str, optional): Your ATH Business private token (required only for refunds)
 - `base_url` (str): API base URL (defaults to production)
 - `timeout` (int | float): Request timeout in seconds (default: 30)
-- `max_retries` (int): Maximum number of retry attempts (default: 3)
+- `max_retries` (int): Retry limit for connection failures and status lookups (default: 3)
 - `verify_ssl` (bool): Whether to verify SSL certificates (default: True)
 
 **Context Manager:**
@@ -60,9 +60,9 @@ payment = client.create_payment(
     ],
     subtotal="50.00",  # Optional
     tax="0.00",  # Optional
-    metadata1="Order-123",  # Optional
-    metadata2="Customer-456",  # Optional
-    timeout=600  # Payment expiry in seconds (min: 120)
+    metadata1="Order-123",
+    metadata2="Customer-456",
+    timeout=600  # Payment expiry in seconds (120–600)
 )
 ```
 
@@ -73,9 +73,9 @@ payment = client.create_payment(
 - `items` (list[PaymentItem]): List of payment items (required)
 - `subtotal` (str): Subtotal amount before tax (optional)
 - `tax` (str): Tax amount (optional)
-- `metadata1` (str, optional): Custom metadata (max 40 chars)
-- `metadata2` (str, optional): Custom metadata (max 40 chars)
-- `timeout` (int, optional): Payment timeout in seconds (min: 120)
+- `metadata1` (str, required): Custom metadata (max 40 chars)
+- `metadata2` (str, required): Custom metadata (max 40 chars)
+- `timeout` (int, optional): Payment timeout in seconds (120–600)
 
 **Returns:** `PaymentResponse` with `ecommerce_id` and `auth_token`
 
@@ -663,7 +663,7 @@ from athm import NetworkError
 try:
     payment = client.create_payment(...)
 except NetworkError as e:
-    print("Network error, will retry")
+    print("Network error, check transaction status")
 ```
 
 **Error code:** `BTRA_9998`
@@ -699,6 +699,8 @@ client = ATHMovilClient(public_token="...")
 
 # Create payment
 payment = client.create_payment(
+    metadata1="Order-123",
+    metadata2="Web",
     total="50.00",
     phone_number="7875551234",
     items=[

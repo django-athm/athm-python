@@ -11,7 +11,7 @@
 
 ## Prerequisites
 
-- Python 3.10 or higher
+- Python 3.11 or higher
 - **ATH Business account** with API credentials
 - **ATH Móvil personal account** for testing (must use different payment card than business account)
 
@@ -107,6 +107,8 @@ client = ATHMovilClient(public_token=os.getenv("ATHM_PUBLIC_TOKEN"))
 
 try:
     payment = client.create_payment(
+        metadata1="Order-123",
+        metadata2="Web",
         total="1.00",
         phone_number="7875551234",
         items=[{"name": "Test", "description": "Test", "quantity": "1", "price": "1.00"}]

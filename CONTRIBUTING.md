@@ -15,7 +15,7 @@ cd athm-python
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
 # Install dependencies and pre-commit hooks
-uv sync --all-extras --dev
+uv sync --locked
 pre-commit install
 ```
 

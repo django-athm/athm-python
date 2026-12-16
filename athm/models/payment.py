@@ -2,10 +2,10 @@
 
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
-from enum import Enum
+from enum import StrEnum
 from typing import Annotated, Any
 
-from pydantic import BeforeValidator, Field, field_validator, model_validator
+from pydantic import AliasChoices, Field, field_validator, model_validator
 
 from athm.models.base import ATHMovilBaseModel
 
@@ -13,40 +13,39 @@ from athm.models.base import ATHMovilBaseModel
 PHONE_NUMBER_PATTERN = r"^\d{10}$"
 
 
-def _to_str(v: str | int | None) -> str | None:
-    """Convert value to string if not None."""
-    return str(v) if v is not None else None
-
-
-def _validate_decimal(
-    v: str | int | float,
+def _amount(
+    value: str | int | float,
     *,
-    min_value: Decimal | None = None,
-    max_value: Decimal | None = None,
-    positive_only: bool = False,
-    non_negative: bool = False,
+    minimum: Decimal = Decimal(0),
+    maximum: int | None = None,
+    round_item: bool = False,
 ) -> str:
-    """Validate and format decimal amount to 2 decimal places."""
+    """Format cents without silently changing a payment or refund."""
     try:
-        decimal_val = Decimal(str(v))
-    except InvalidOperation as e:
-        raise ValueError(f"Invalid amount format: {v}") from e
-    if positive_only and decimal_val <= 0:
-        raise ValueError("Amount must be positive")
-    if non_negative and decimal_val < 0:
-        raise ValueError("Amount cannot be negative")
-    if min_value is not None and decimal_val < min_value:
-        raise ValueError(f"Total must be at least ${min_value}")
-    if max_value is not None and decimal_val > max_value:
-        raise ValueError(f"Total cannot exceed ${max_value}")
-    return str(decimal_val.quantize(Decimal("0.01")))
+        amount = Decimal(str(value))
+        rounded = amount.quantize(Decimal("0.01"))
+    except InvalidOperation as exc:
+        raise ValueError("Invalid amount") from exc
+    if not amount.is_finite() or (not round_item and rounded != amount):
+        raise ValueError("Amount must be finite with at most two decimal places")
+    if amount < minimum:
+        raise ValueError(f"Amount must be at least ${minimum:.2f}")
+    if maximum is not None and amount > maximum:
+        raise ValueError(f"Amount cannot exceed ${maximum:.2f}")
+    return str(rounded)
 
 
-# Reusable type for daily transaction ID (handles int-to-str conversion)
-DailyTransactionId = Annotated[str | None, BeforeValidator(_to_str)]
+DailyTransactionId = Annotated[
+    str | None,
+    Field(
+        coerce_numbers_to_str=True,
+        validation_alias=AliasChoices("dailyTransactionId", "dailyTransactionID"),
+        serialization_alias="dailyTransactionId",
+    ),
+]
 
 
-class TransactionStatus(str, Enum):
+class TransactionStatus(StrEnum):
     """Possible transaction status values."""
 
     OPEN = "OPEN"
@@ -73,12 +72,14 @@ class PaymentItem(ATHMovilBaseModel):
         """Validate amount fields."""
         if v is None:
             return None
-        return _validate_decimal(v, non_negative=True)
+        return _amount(v, round_item=True)
 
     @field_validator("quantity", mode="before")
     @classmethod
     def validate_quantity(cls, v: str | int) -> str:
         """Validate quantity is positive integer."""
+        if not isinstance(v, str | int) or isinstance(v, bool):
+            raise ValueError("Quantity must be an integer")
         qty = int(v)
         if qty <= 0:
             raise ValueError("Quantity must be positive")
@@ -89,7 +90,7 @@ class PaymentRequest(ATHMovilBaseModel):
     """Request model for creating a payment."""
 
     public_token: str = Field(..., alias="publicToken")
-    timeout: str = Field(default="600")
+    timeout: str = Field(default="600", coerce_numbers_to_str=True)
     total: str
     tax: str | None = None
     subtotal: str | None = None
@@ -102,7 +103,7 @@ class PaymentRequest(ATHMovilBaseModel):
     @classmethod
     def validate_total(cls, v: str) -> str:
         """Validate total amount."""
-        return _validate_decimal(v, min_value=Decimal("1.00"), max_value=Decimal("1500.00"))
+        return _amount(v, minimum=Decimal(1), maximum=1500)
 
     @field_validator("tax", "subtotal")
     @classmethod
@@ -110,15 +111,15 @@ class PaymentRequest(ATHMovilBaseModel):
         """Validate tax and subtotal amounts."""
         if v is None:
             return None
-        return _validate_decimal(v, non_negative=True, max_value=Decimal("1500.00"))
+        return _amount(v, maximum=1500)
 
     @field_validator("timeout")
     @classmethod
     def validate_timeout(cls, v: str) -> str:
-        """Validate timeout is at least 120 seconds."""
+        """Validate payment expiry."""
         timeout_val = int(v)
-        if timeout_val < 120:
-            raise ValueError("Timeout must be at least 120 seconds")
+        if not 120 <= timeout_val <= 600:
+            raise ValueError("Timeout must be between 120 and 600 seconds")
         return str(timeout_val)
 
     @model_validator(mode="after")
@@ -165,7 +166,7 @@ class TransactionData(ATHMovilBaseModel):
     reference_number: str | None = Field(None, alias="referenceNumber")
     business_customer_id: str | None = Field(None, alias="businessCustomerId")
     transaction_date: datetime | None = Field(None, alias="transactionDate")
-    daily_transaction_id: DailyTransactionId = Field(None, alias="dailyTransactionId")
+    daily_transaction_id: DailyTransactionId = None
     business_name: str | None = Field(None, alias="businessName")
     business_path: str | None = Field(None, alias="businessPath")
     industry: str | None = None
@@ -182,13 +183,9 @@ class TransactionData(ATHMovilBaseModel):
 
     @field_validator("transaction_date", mode="before")
     @classmethod
-    def parse_transaction_date(cls, v: str | datetime | None) -> datetime | None:
+    def parse_transaction_date(cls, v: str | datetime | None) -> str | datetime | None:
         """Parse transaction date string."""
-        if v is None or v == "":
-            return None
-        if isinstance(v, datetime):
-            return v
-        return datetime.strptime(v, "%Y-%m-%d %H:%M:%S")
+        return None if v == "" else v
 
 
 class TransactionResponse(ATHMovilBaseModel):
@@ -225,7 +222,7 @@ class RefundRequest(ATHMovilBaseModel):
     @classmethod
     def validate_amount(cls, v: str) -> str:
         """Validate refund amount is positive."""
-        return _validate_decimal(v, positive_only=True)
+        return _amount(v, minimum=Decimal("0.01"))
 
 
 class RefundTransaction(ATHMovilBaseModel):
@@ -236,7 +233,7 @@ class RefundTransaction(ATHMovilBaseModel):
     refunded_amount: Decimal | None = Field(None, alias="refundedAmount")
     date: str | None = None  # Timestamp string
     reference_number: str | None = Field(None, alias="referenceNumber")
-    daily_transaction_id: DailyTransactionId = Field(None, alias="dailyTransactionId")
+    daily_transaction_id: DailyTransactionId = None
     name: str | None = None
     phone_number: str | None = Field(None, alias="phoneNumber")
     email: str | None = None
@@ -249,7 +246,7 @@ class OriginalTransaction(ATHMovilBaseModel):
     status: str | None = None
     date: str | None = None  # Timestamp string
     reference_number: str | None = Field(None, alias="referenceNumber")
-    daily_transaction_id: DailyTransactionId = Field(None, alias="dailyTransactionId")
+    daily_transaction_id: DailyTransactionId = None
     name: str | None = None
     phone_number: str | None = Field(None, alias="phoneNumber")
     email: str | None = None

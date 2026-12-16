@@ -8,6 +8,8 @@ Ref: https://github.com/evertec/athmovil-webhooks
 
 from typing import Any
 
+from pydantic import ValidationError as PydanticValidationError
+
 from athm.exceptions import ValidationError
 from athm.models.webhooks import (
     WebhookEventType,
@@ -60,5 +62,5 @@ def parse_webhook(payload: dict[str, Any]) -> WebhookPayload:
     """
     try:
         return WebhookPayload.model_validate(payload)
-    except Exception as e:
-        raise ValidationError(f"Invalid webhook payload: {e}") from e
+    except PydanticValidationError as e:
+        raise ValidationError.from_pydantic(e, context="webhook payload") from e

@@ -1,7 +1,6 @@
 """Custom exceptions for ATH Móvil API errors."""
 
 from dataclasses import dataclass
-from dataclasses import field as dataclass_field
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -21,7 +20,7 @@ class FieldError:
 
     field: str
     message: str
-    value: Any = dataclass_field(default=None)
+    value: Any = None
 
 
 class ATHMovilError(Exception):
@@ -51,8 +50,6 @@ class ATHMovilError(Exception):
 
 class AuthenticationError(ATHMovilError):
     """Raised when authentication with ATH Móvil API fails."""
-
-    pass
 
 
 class ValidationError(ATHMovilError):
@@ -119,31 +116,35 @@ class ValidationError(ATHMovilError):
 class TransactionError(ATHMovilError):
     """Raised when a transaction operation fails."""
 
-    pass
-
 
 class TimeoutError(ATHMovilError):
     """Raised when an API request times out."""
-
-    pass
 
 
 class RateLimitError(ATHMovilError):
     """Raised when API rate limit is exceeded."""
 
-    pass
-
 
 class NetworkError(ATHMovilError):
     """Raised when a network-related error occurs during API communication."""
-
-    pass
 
 
 class InternalServerError(ATHMovilError):
     """Raised when ATH Móvil API experiences an internal server error."""
 
-    pass
+
+_BY_STATUS: dict[int, type[ATHMovilError]] = {
+    400: ValidationError,
+    401: AuthenticationError,
+    429: RateLimitError,
+}
+_BY_CODE: dict[str, type[ATHMovilError]] = {
+    **dict.fromkeys(AUTH_ERROR_CODES, AuthenticationError),
+    **dict.fromkeys(VALIDATION_ERROR_CODES, ValidationError),
+    **dict.fromkeys(TRANSACTION_ERROR_CODES, TransactionError),
+    ErrorCode.BTRA_9998.value: NetworkError,
+    ErrorCode.BTRA_9999.value: InternalServerError,
+}
 
 
 def create_exception_from_response(
@@ -155,75 +156,10 @@ def create_exception_from_response(
     error_code_value = response_data.get("errorcode")
     error_code: str | None = error_code_value if isinstance(error_code_value, str) else None
 
+    fallback = InternalServerError if status_code >= 500 else ATHMovilError
+    error_type = _BY_STATUS.get(status_code, fallback)
     if error_code:
-        if error_code in AUTH_ERROR_CODES:
-            return AuthenticationError(
-                message=message,
-                error_code=error_code,
-                status_code=status_code,
-                response_data=response_data,
-            )
-        if error_code in VALIDATION_ERROR_CODES:
-            return ValidationError(
-                message=message,
-                error_code=error_code,
-                status_code=status_code,
-                response_data=response_data,
-            )
-        if error_code in TRANSACTION_ERROR_CODES:
-            return TransactionError(
-                message=message,
-                error_code=error_code,
-                status_code=status_code,
-                response_data=response_data,
-            )
-        if error_code == ErrorCode.BTRA_9998.value:
-            return NetworkError(
-                message=message,
-                error_code=error_code,
-                status_code=status_code,
-                response_data=response_data,
-            )
-        if error_code == ErrorCode.BTRA_9999.value:
-            return InternalServerError(
-                message=message,
-                error_code=error_code,
-                status_code=status_code,
-                response_data=response_data,
-            )
-
-    if status_code == 401:
-        return AuthenticationError(
-            message=message,
-            error_code=error_code,
-            status_code=status_code,
-            response_data=response_data,
-        )
-    if status_code == 400:
-        return ValidationError(
-            message=message,
-            error_code=error_code,
-            status_code=status_code,
-            response_data=response_data,
-        )
-    if status_code == 429:
-        return RateLimitError(
-            message=message,
-            error_code=error_code,
-            status_code=status_code,
-            response_data=response_data,
-        )
-    if status_code >= 500:
-        return InternalServerError(
-            message=message,
-            error_code=error_code,
-            status_code=status_code,
-            response_data=response_data,
-        )
-
-    return ATHMovilError(
-        message=message,
-        error_code=error_code,
-        status_code=status_code,
-        response_data=response_data,
+        error_type = _BY_CODE.get(error_code, error_type)
+    return error_type(
+        message, error_code=error_code, status_code=status_code, response_data=response_data
     )
