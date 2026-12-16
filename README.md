@@ -92,7 +92,7 @@ client = ATHMovilClient(
 - Authorize confirmed payments
 - Cancel payments
 - Process full and partial refunds
-- Update phone numbers
+- Assign a phone number to a ticket without one
 - Subscribe to webhook notifications
 - Parse and validate webhook payloads
 

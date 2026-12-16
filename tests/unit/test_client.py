@@ -61,8 +61,9 @@ def test_checkout(httpx_mock):
         method="PUT",
         url=API + "business/updatePhoneNumber",
         match_headers=bearer,
-        match_json={"phoneNumber": "7875551234", "ecommerceId": "ticket"},
-        json={"status": "success"},
+        match_json={"phoneNumber": ORDER["phone_number"], "ecommerceId": "ticket"},
+        status_code=409,
+        json={"status": "error", "errorcode": "BTRA_0041"},
     )
     httpx_mock.add_exception(httpx.ReadTimeout("lost"), url=API + "business/findPayment")
     for state in ("OPEN", "CONFIRM"):
@@ -88,7 +89,9 @@ def test_checkout(httpx_mock):
     )
     with ATHMovilClient("merchant") as client, patch("athm.client.time.sleep"):
         ticket = client.create_payment(**{**ORDER, "items": [item]}).data.ecommerce_id
-        client.update_phone_number(ticket, "7875551234")
+        with pytest.raises(TransactionError) as conflict:
+            client.update_phone_number(ticket, ORDER["phone_number"])
+        assert conflict.value.error_code == "BTRA_0041"
         assert client.wait_for_confirmation(ticket)
         receipt = client.authorize_payment(ticket).data
         assert (receipt.reference_number, receipt.net_amount, receipt.daily_transaction_id) == (
@@ -151,16 +154,27 @@ def test_partial_refund(httpx_mock):
     httpx_mock.add_response(
         method="POST",
         url=API + "refund",
+        match_json={
+            "publicToken": "merchant",
+            "privateToken": "private",
+            "referenceNumber": "123-ref",
+            "amount": "1.20",
+        },
         json={
             "status": "success",
             "data": {
                 "refund": {"dailyTransactionID": "0107", "refundedAmount": 1.2},
-                "originalTransaction": {"dailyTransactionID": "0106", "totalRefundedAmount": 3.2},
+                "originalTransaction": {
+                    "dailyTransactionID": "0106",
+                    "totalRefundedAmount": 3.2,
+                    "referenceNumber": "ref",
+                },
             },
         },
     )
     with ATHMovilClient("merchant", "private") as client:
-        result = client.refund_payment("ref", "1.20").data
+        result = client.refund_payment("123-ref", "1.20").data
+        assert result.original_transaction.reference_number == "ref"
         assert result.refund.daily_transaction_id == "0107"
         assert result.original_transaction.daily_transaction_id == "0106"
         assert (

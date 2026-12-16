@@ -268,7 +268,7 @@ class ATHMovilClient:
         phone_number: str,
         auth_token: str | None = None,
     ) -> SuccessResponse:
-        """Update the phone number for a payment notification.
+        """Assign a phone number to a payment that has none.
 
         Args:
             ecommerce_id: The payment ID
@@ -281,6 +281,7 @@ class ATHMovilClient:
         Raises:
             AuthenticationError: If no auth token available
             ValidationError: On invalid phone number
+            TransactionError: If the payment already has a number (BTRA_0041)
             ATHMovilError: On API errors
         """
         token = auth_token or self._auth_tokens.get(ecommerce_id)

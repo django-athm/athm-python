@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+- Map phone assignment conflicts (`BTRA_0041`) to `TransactionError`.
 - Require Python 3.11+, HTTPX 0.28.1+ and Pydantic 2.11+. Use uv dependency groups for development.
 - Avoid replaying writes after ambiguous network failures. Count request time when polling.
 - Enforce the 120–600 second payment expiry and reject fractional cents in totals and refunds.

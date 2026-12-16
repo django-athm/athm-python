@@ -221,20 +221,12 @@ if __name__ == "__main__":
         print("Payment failed")
 ```
 
-### Update Phone Number
+### Correct a phone number
 
-If the customer provides a different phone number:
-
-```python
-# After payment creation, before confirmation
-client.update_phone_number(
-    ecommerce_id=payment.data.ecommerce_id,
-    phone_number="7875559999"
-)
-
-# Wait for confirmation on the new number
-client.wait_for_confirmation(payment.data.ecommerce_id)
-```
+A ticket created by `create_payment()` already has a number. Evertec rejects
+another assignment with `BTRA_0041`, even for the same number. To correct a
+number on an open ticket, cancel it and verify its status is `CANCEL` before
+creating a replacement.
 
 ## Webhooks
 

@@ -146,12 +146,13 @@ reference_number = result.data.reference_number
 
 #### update_phone_number()
 
-Update the phone number for an existing payment.
+Assign a number to a ticket without one. Tickets created by this SDK already have a number. Evertec returns HTTP 409 (`BTRA_0041`) if a number is already assigned.
 
 ```python
 client.update_phone_number(
     ecommerce_id="abc123",
-    phone_number="7875559999"
+    phone_number="7875559999",
+    auth_token=auth_token,
 )
 ```
 
@@ -199,7 +200,7 @@ refund = client.refund_payment(
 **Parameters:**
 
 - `reference_number` (str): The reference number from completed payment
-- `amount` (str): Refund amount (must match or be less than original)
+- `amount` (str): Refund amount, up to the remaining balance
 - `message` (str, optional): Refund reason (max 50 chars)
 
 **Returns:** `RefundResponse` with refund details
@@ -525,21 +526,15 @@ refund_req = RefundRequest(
 
 ### RefundResponse
 
-Response from refund operations.
+Keep the full reference from the completed payment for all refunds.
+Evertec may return only its suffix in `original_transaction.reference_number`.
 
 ```python
-refund = client.refund_payment(...)
-
-print(refund.refund_status)  # "completed"
-print(refund.reference_number)
+result = client.refund_payment(reference_number=payment_reference, amount="0.50")
+print(result.data.refund.status)
+print(result.data.refund.refunded_amount)  # This refund
+print(result.data.original_transaction.total_refunded_amount)  # Cumulative
 ```
-
-**Fields:**
-
-- `refund_status` (str): Refund status
-- `reference_number` (str): Original transaction reference
-- `date` (str | None): Refund date
-- `daily_transaction_id` (str | None): Transaction ID
 
 ---
 

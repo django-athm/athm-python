@@ -169,6 +169,7 @@ Payment state and lifecycle errors.
 | `BTRA_0032` | Transaction status is not confirmed | Wait for customer to confirm before authorizing |
 | `BTRA_0037` | Cannot confirm cancelled or failed transaction | Payment was cancelled, create new one |
 | `BTRA_0039` | Transaction timeout has expired | Payment expired, create new one |
+| `BTRA_0041` | Phone number already assigned | Check ticket status before cancelling or replacing it |
 
 **Recovery Strategy:**
 ```python

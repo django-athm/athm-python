@@ -26,6 +26,7 @@ class ErrorCode(StrEnum):
     BTRA_0038 = "BTRA_0038"
     BTRA_0039 = "BTRA_0039"
     BTRA_0040 = "BTRA_0040"
+    BTRA_0041 = "BTRA_0041"
     BTRA_9998 = "BTRA_9998"
     BTRA_9999 = "BTRA_9999"
 
@@ -97,5 +98,6 @@ TRANSACTION_ERROR_CODES = frozenset(
         ErrorCode.BTRA_0032.value,
         ErrorCode.BTRA_0037.value,
         ErrorCode.BTRA_0039.value,
+        ErrorCode.BTRA_0041.value,
     }
 )
