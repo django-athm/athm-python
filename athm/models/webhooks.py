@@ -136,6 +136,7 @@ class WebhookSubscriptionRequest(ATHMovilBaseModel):
     public_token: str = Field(..., alias="publicToken")
     private_token: str = Field(..., alias="privateToken")
     listener_url: str = Field(..., alias="listenerURL")
+    simulated_event: bool | None = Field(None, alias="simulatedEvent")
     payment_received_event: bool = Field(True, alias="paymentReceivedEvent")
     refund_sent_event: bool = Field(True, alias="refundSentEvent")
     donation_received_event: bool = Field(False, alias="donationReceivedEvent")

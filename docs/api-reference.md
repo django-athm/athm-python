@@ -246,8 +246,9 @@ client.subscribe_webhook(
 - `ecommerce_completed` (bool): Subscribe to eCommerce completed events
 - `ecommerce_cancelled` (bool): Subscribe to eCommerce cancelled events
 - `ecommerce_expired` (bool): Subscribe to eCommerce expired events
+- `simulated` (bool, optional): Pass `False` to turn off simulated events as well.
 
-**Returns:** API response dict
+**Returns:** Subscription settings without the public or private token.
 
 **Raises:** `AuthenticationError` (if no private_token), `ValidationError` (if URL not HTTPS)
 

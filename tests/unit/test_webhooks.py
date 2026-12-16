@@ -48,23 +48,29 @@ def test_subscription_requires_credentials_and_https(httpx_mock):
     listener = "https://example.com/athm"
     with ATHMovilClient("public") as client, pytest.raises(AuthenticationError):
         client.subscribe_webhook(listener)
+    settings = {
+        "listenerURL": listener,
+        "paymentReceivedEvent": True,
+        "refundSentEvent": True,
+        "donationReceivedEvent": True,
+        "ecommercePaymentReceivedEvent": True,
+        "ecommercePaymentCancelledEvent": True,
+        "ecommercePaymentExpiredEvent": False,
+        "simulatedEvent": False,
+    }
+    payload = {**settings, "publicToken": "public", "privateToken": "private"}
     httpx_mock.add_response(
         method="POST",
         url="https://www.athmovil.com/transactions/webhook/post",
-        match_json={
-            "listenerURL": listener,
-            "publicToken": "public",
-            "privateToken": "private",
-            "paymentReceivedEvent": True,
-            "refundSentEvent": True,
-            "donationReceivedEvent": True,
-            "ecommercePaymentReceivedEvent": True,
-            "ecommercePaymentCancelledEvent": True,
-            "ecommercePaymentExpiredEvent": False,
-        },
-        json={"status": "success"},
+        match_json=payload,
+        json=payload,
     )
     with ATHMovilClient("public", "private") as client:
         with pytest.raises(ValidationError):
             client.subscribe_webhook("http://example.com")
-        client.subscribe_webhook(listener, donation_received=True, ecommerce_expired=False)
+        assert (
+            client.subscribe_webhook(
+                listener, donation_received=True, ecommerce_expired=False, simulated=False
+            )
+            == settings
+        )

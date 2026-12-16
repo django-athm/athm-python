@@ -123,6 +123,9 @@ class ATHMovilClient:
 
         if not isinstance(data, dict):
             raise NetworkError("Expected a JSON object", status_code=response.status_code)
+        # The webhook service echoes merchant credentials in its response.
+        data.pop("privateToken", None)
+        data.pop("publicToken", None)
         if not response.is_success or data.get("status") == "error":
             raise create_exception_from_response(data, response.status_code)
 
@@ -441,6 +444,7 @@ class ATHMovilClient:
         ecommerce_completed: bool = True,
         ecommerce_cancelled: bool = True,
         ecommerce_expired: bool = True,
+        simulated: bool | None = None,
     ) -> dict[str, Any]:
         """Subscribe to ATH Movil webhook events.
 
@@ -457,9 +461,10 @@ class ATHMovilClient:
             ecommerce_completed: Subscribe to eCommerce completed events (default: True)
             ecommerce_cancelled: Subscribe to eCommerce cancelled events (default: True)
             ecommerce_expired: Subscribe to eCommerce expired events (default: True)
+            simulated: Enable test events, or omit to use the service default.
 
         Returns:
-            API response dict
+            Subscription settings without merchant tokens.
 
         Raises:
             AuthenticationError: If private_token not configured
@@ -494,6 +499,7 @@ class ATHMovilClient:
                 ecommerce_payment_received_event=ecommerce_completed,
                 ecommerce_payment_cancelled_event=ecommerce_cancelled,
                 ecommerce_payment_expired_event=ecommerce_expired,
+                simulated_event=simulated,
             )
         except PydanticValidationError as e:
             raise ValidationError.from_pydantic(e, context="webhook subscription") from e
@@ -501,4 +507,6 @@ class ATHMovilClient:
         # Webhook subscription uses a different base URL than the payment API
         url = f"{WEBHOOK_BASE_URL}{WEBHOOK_SUBSCRIBE_ENDPOINT}"
 
-        return self._make_request("POST", url, json_data=request.model_dump(by_alias=True))
+        return self._make_request(
+            "POST", url, json_data=request.model_dump(by_alias=True, exclude_none=True)
+        )
