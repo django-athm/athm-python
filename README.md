@@ -19,7 +19,7 @@ A typed Python client for accepting ATH Móvil payments through ATH Business.
 - Create, track, authorize, and cancel payments
 - Issue full and partial refunds
 - Subscribe to webhooks and parse incoming events
-- Search transactions and generate date-range reports on this branch
+- Search transactions and generate reports by date range
 - Synchronous HTTPX client with Pydantic validation and type checking with ty
 - Automatic retries for connection failures and read-only lookups
 
@@ -58,9 +58,6 @@ Keep the full payment reference for refunds.
 ## Find an order
 
 Search and reports require both merchant tokens. Run this on your server.
-
-> Version 0.4.1 on PyPI does not include these methods. To try them with Python
-> 3.11 or later, run `uv sync --locked` in this checkout and use `uv run python`.
 
 ```python
 import os
