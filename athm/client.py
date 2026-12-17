@@ -1,7 +1,9 @@
 """ATH Móvil API Client implementation."""
 
 import json
+import re
 import time
+from datetime import datetime
 from typing import Any, Self
 
 import httpx
@@ -12,9 +14,12 @@ from athm.constants import (
     DEFAULT_HEADERS,
     ENDPOINTS,
     MAX_RETRIES,
+    REPORT_URL,
     REQUEST_TIMEOUT,
+    SEARCH_URL,
     WEBHOOK_BASE_URL,
     WEBHOOK_SUBSCRIBE_ENDPOINT,
+    ErrorCode,
 )
 from athm.exceptions import (
     AuthenticationError,
@@ -33,6 +38,7 @@ from athm.models import (
     RefundRequest,
     RefundResponse,
     SuccessResponse,
+    TransactionRecord,
     TransactionResponse,
     TransactionStatus,
     UpdatePhoneRequest,
@@ -112,33 +118,55 @@ class ATHMovilClient:
             self._sync_client = self._create_client()
         return self._sync_client
 
-    def _handle_response(self, response: httpx.Response) -> dict[str, Any]:
-        try:
-            data: dict[str, Any] = response.json()
-        except (json.JSONDecodeError, UnicodeDecodeError) as e:
-            raise NetworkError(
-                f"Invalid JSON response: {e}",
-                status_code=response.status_code,
-            ) from e
-
-        if not isinstance(data, dict):
-            raise NetworkError("Expected a JSON object", status_code=response.status_code)
-        # The webhook service echoes merchant credentials in its response.
-        data.pop("privateToken", None)
-        data.pop("publicToken", None)
-        if not response.is_success or data.get("status") == "error":
-            raise create_exception_from_response(data, response.status_code)
-
-        return data
-
-    def _make_request(
+    def _request_object(
         self,
         method: str,
         endpoint: str,
         json_data: dict[str, Any] | None = None,
         headers: dict[str, str] | None = None,
     ) -> dict[str, Any]:
+        data = self._request(method, endpoint, json_data, headers)
+        if not isinstance(data, dict):
+            raise NetworkError("Expected a JSON object")
+        return data
 
+    def _handle_response(self, response: httpx.Response) -> dict[str, Any] | list[object]:
+        try:
+            data: object = response.json()
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+            raise NetworkError(
+                f"Invalid JSON response: {e}",
+                status_code=response.status_code,
+            ) from e
+
+        # v4 can return a single error object inside an HTTP 200 array.
+        if isinstance(data, list):
+            if len(data) == 1 and isinstance(data[0], dict) and data[0].get("errorCode"):
+                data = data[0]
+            elif response.is_success:
+                return data
+        if not isinstance(data, dict):
+            raise NetworkError("Expected a JSON object", status_code=response.status_code)
+        # The webhook service echoes merchant credentials in its response.
+        data.pop("privateToken", None)
+        data.pop("publicToken", None)
+        if (
+            not response.is_success
+            or data.get("status") == "error"
+            or data.get("errorCode")
+            or data.get("errorcode")
+        ):
+            raise create_exception_from_response(data, response.status_code)
+
+        return data
+
+    def _request(
+        self,
+        method: str,
+        endpoint: str,
+        json_data: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> dict[str, Any] | list[object]:
         retries = 0
         while True:
             try:
@@ -148,9 +176,11 @@ class ATHMovilClient:
                 return self._handle_response(response)
             except (httpx.TimeoutException, httpx.NetworkError) as exc:
                 # A lost response does not mean that a charge or refund failed.
-                safe = endpoint == ENDPOINTS["find_payment"] or isinstance(
-                    exc, httpx.ConnectError | httpx.ConnectTimeout
-                )
+                safe = endpoint in (
+                    ENDPOINTS["find_payment"],
+                    SEARCH_URL,
+                    REPORT_URL,
+                ) or isinstance(exc, httpx.ConnectError | httpx.ConnectTimeout)
                 if not safe or retries >= self.max_retries:
                     error = (
                         TimeoutError if isinstance(exc, httpx.TimeoutException) else NetworkError
@@ -199,7 +229,7 @@ class ATHMovilClient:
         for item in payload["items"]:
             item.setdefault("tax", None)
             item.setdefault("metadata", None)
-        response = self._make_request("POST", ENDPOINTS["payment"], json_data=payload)
+        response = self._request_object("POST", ENDPOINTS["payment"], json_data=payload)
 
         payment_response = PaymentResponse(**response)
         self._auth_tokens[payment_response.data.ecommerce_id] = payment_response.data.auth_token
@@ -223,7 +253,7 @@ class ATHMovilClient:
             public_token=self.public_token,
         )
 
-        response = self._make_request(
+        response = self._request_object(
             "POST",
             ENDPOINTS["find_payment"],
             json_data=request_data.model_dump(by_alias=True),
@@ -257,7 +287,7 @@ class ATHMovilClient:
 
         headers = {"Authorization": f"Bearer {token}"}
 
-        response = self._make_request(
+        response = self._request_object(
             "POST",
             ENDPOINTS["authorization"],
             headers=headers,
@@ -301,7 +331,7 @@ class ATHMovilClient:
 
         headers = {"Authorization": f"Bearer {token}"}
 
-        response = self._make_request(
+        response = self._request_object(
             "PUT",
             ENDPOINTS["update_phone"],
             json_data=request_data.model_dump(by_alias=True),
@@ -327,7 +357,7 @@ class ATHMovilClient:
             public_token=self.public_token,
         )
 
-        response = self._make_request(
+        response = self._request_object(
             "POST",
             ENDPOINTS["cancel"],
             json_data=request_data.model_dump(by_alias=True),
@@ -372,7 +402,7 @@ class ATHMovilClient:
         except PydanticValidationError as e:
             raise ValidationError.from_pydantic(e, context="refund request") from e
 
-        response = self._make_request(
+        response = self._request_object(
             "POST",
             ENDPOINTS["refund"],
             json_data=request_data.model_dump(by_alias=True, exclude_none=True),
@@ -433,6 +463,83 @@ class ATHMovilClient:
         if self._sync_client:
             self._sync_client.close()
             self._sync_client = None
+
+    def _transactions(
+        self, method: str, url: str, fields: dict[str, str]
+    ) -> list[TransactionRecord]:
+        if not self.private_token:
+            raise AuthenticationError("Private token required for transaction history")
+        payload = {"publicToken": self.public_token, "privateToken": self.private_token, **fields}
+        try:
+            data = self._request(method, url, payload)
+        except TransactionError as exc:
+            if exc.status_code not in (200, 400, 404):
+                raise
+            if url == SEARCH_URL and exc.error_code in (
+                ErrorCode.SEARCH_NOT_FOUND,
+                ErrorCode.BTRA_0053,
+            ):
+                return []
+            if url == REPORT_URL and exc.error_code in (ErrorCode.BTRA_0022, ErrorCode.BTRA_0046):
+                return []
+            raise
+        # Search can return a single object. Reports always return an array.
+        if isinstance(data, dict) and url == REPORT_URL:
+            raise NetworkError("Expected a transaction report array")
+        rows = data if isinstance(data, list) else [data]
+        try:
+            return [TransactionRecord.model_validate(row) for row in rows]
+        except PydanticValidationError:
+            raise NetworkError("Invalid transaction record") from None
+
+    def search_transactions(
+        self,
+        *,
+        reference_number: str | None = None,
+        daily_transaction_id: str | None = None,
+        name: str | None = None,
+        phone_number: str | None = None,
+        email: str | None = None,
+        total: str | None = None,
+        metadata1: str | None = None,
+        metadata2: str | None = None,
+    ) -> list[TransactionRecord]:
+        """Find transactions matching all supplied fields exactly.
+
+        Supply at least one nonblank filter. Phone numbers may be ten digits
+        or formatted as (787) 555-1234.
+        """
+        if total is not None and not re.fullmatch(r"[0-9]+(?:\.[0-9]{1,2})?", total):
+            raise ValidationError("Use a nonnegative total with at most two decimal places")
+        if phone_number is not None:
+            if re.fullmatch(r"[0-9]{10}", phone_number):
+                phone_number = f"({phone_number[:3]}) {phone_number[3:6]}-{phone_number[6:]}"
+            elif not re.fullmatch(r"\([0-9]{3}\) [0-9]{3}-[0-9]{4}", phone_number):
+                raise ValidationError("Invalid search phone number")
+        filters = {
+            "referenceNumber": reference_number,
+            "dailyTransactionID": daily_transaction_id,
+            "name": name,
+            "phoneNumber": phone_number,
+            "email": email,
+            "total": total,
+            "metadata1": metadata1,
+            "metadata2": metadata2,
+        }
+        fields = {k: v for k, v in filters.items() if v is not None}
+        if not fields or not all(v.strip() for v in fields.values()):
+            raise ValidationError("Supply at least one filter and omit blank values")
+        return self._transactions("POST", SEARCH_URL, fields)
+
+    def transaction_report(self, from_date: datetime, to_date: datetime) -> list[TransactionRecord]:
+        """List transactions between two merchant-local times at second precision."""
+        if from_date.tzinfo is not None or to_date.tzinfo is not None:
+            raise ValidationError("Use local datetimes without a time zone")
+        start = from_date.isoformat(" ", timespec="seconds")
+        end = to_date.isoformat(" ", timespec="seconds")
+        if start >= end:
+            raise ValidationError("from_date must precede to_date at second precision")
+        return self._transactions("GET", REPORT_URL, {"fromDate": start, "toDate": end})
 
     def subscribe_webhook(
         self,
@@ -507,6 +614,6 @@ class ATHMovilClient:
         # Webhook subscription uses a different base URL than the payment API
         url = f"{WEBHOOK_BASE_URL}{WEBHOOK_SUBSCRIBE_ENDPOINT}"
 
-        return self._make_request(
+        return self._request_object(
             "POST", url, json_data=request.model_dump(by_alias=True, exclude_none=True)
         )

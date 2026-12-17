@@ -20,6 +20,12 @@ class ErrorCode(StrEnum):
     BTRA_0009 = "BTRA_0009"
     BTRA_0010 = "BTRA_0010"
     BTRA_0013 = "BTRA_0013"
+    BTRA_0022 = "BTRA_0022"
+    BTRA_0023 = "BTRA_0023"
+    BTRA_0024 = "BTRA_0024"
+    BTRA_0025 = "BTRA_0025"
+    BTRA_0026 = "BTRA_0026"
+    BTRA_0030 = "BTRA_0030"
     BTRA_0031 = "BTRA_0031"
     BTRA_0032 = "BTRA_0032"
     BTRA_0037 = "BTRA_0037"
@@ -27,6 +33,19 @@ class ErrorCode(StrEnum):
     BTRA_0039 = "BTRA_0039"
     BTRA_0040 = "BTRA_0040"
     BTRA_0041 = "BTRA_0041"
+    BTRA_0042 = "BTRA_0042"
+    BTRA_0043 = "BTRA_0043"
+    BTRA_0044 = "BTRA_0044"
+    BTRA_0045 = "BTRA_0045"
+    BTRA_0046 = "BTRA_0046"
+    BTRA_0047 = "BTRA_0047"
+    BTRA_0048 = "BTRA_0048"
+    BTRA_0049 = "BTRA_0049"
+    BTRA_0050 = "BTRA_0050"
+    BTRA_0051 = "BTRA_0051"
+    BTRA_0052 = "BTRA_0052"
+    BTRA_0053 = "BTRA_0053"
+    SEARCH_NOT_FOUND = "5010"
     BTRA_9998 = "BTRA_9998"
     BTRA_9999 = "BTRA_9999"
 
@@ -34,9 +53,12 @@ class ErrorCode(StrEnum):
 BASE_URL = "https://payments.athmovil.com"
 API_VERSION = "v1"
 
-# Webhook subscription uses a different base URL
+# Merchant services use a separate host from checkout
 # Ref: https://github.com/evertec/athmovil-webhooks?tab=readme-ov-file#using-a-web-service
-WEBHOOK_BASE_URL = "https://www.athmovil.com"
+MERCHANT_URL = "https://www.athmovil.com"
+WEBHOOK_BASE_URL = MERCHANT_URL
+SEARCH_URL = f"{MERCHANT_URL}/api/v4/searchTransaction"
+REPORT_URL = f"{MERCHANT_URL}/transactions/v4/transactionReport"
 WEBHOOK_SUBSCRIBE_ENDPOINT = "/transactions/webhook/post"
 
 ENDPOINTS = {
@@ -83,8 +105,17 @@ VALIDATION_ERROR_CODES = frozenset(
         ErrorCode.BTRA_0004.value,
         ErrorCode.BTRA_0006.value,
         ErrorCode.BTRA_0013.value,
+        ErrorCode.BTRA_0023.value,
+        ErrorCode.BTRA_0024.value,
+        ErrorCode.BTRA_0025.value,
+        ErrorCode.BTRA_0026.value,
         ErrorCode.BTRA_0038.value,
         ErrorCode.BTRA_0040.value,
+        ErrorCode.BTRA_0042.value,
+        ErrorCode.BTRA_0047.value,
+        ErrorCode.BTRA_0048.value,
+        ErrorCode.BTRA_0051.value,
+        ErrorCode.BTRA_0052.value,
         ErrorCode.BTRA_0003.value,
         ErrorCode.BTRA_0009.value,
         ErrorCode.BTRA_0010.value,
@@ -94,10 +125,20 @@ VALIDATION_ERROR_CODES = frozenset(
 TRANSACTION_ERROR_CODES = frozenset(
     {
         ErrorCode.BTRA_0007.value,
+        ErrorCode.BTRA_0022.value,
+        ErrorCode.BTRA_0030.value,
         ErrorCode.BTRA_0031.value,
         ErrorCode.BTRA_0032.value,
         ErrorCode.BTRA_0037.value,
         ErrorCode.BTRA_0039.value,
         ErrorCode.BTRA_0041.value,
+        ErrorCode.BTRA_0043.value,
+        ErrorCode.BTRA_0044.value,
+        ErrorCode.BTRA_0045.value,
+        ErrorCode.BTRA_0046.value,
+        ErrorCode.BTRA_0049.value,
+        ErrorCode.BTRA_0050.value,
+        ErrorCode.BTRA_0053.value,
+        ErrorCode.SEARCH_NOT_FOUND.value,
     }
 )

@@ -18,7 +18,7 @@ A modern, type-safe Python library for the ATH Móvil payment platform.
 - Full ATH Móvil Payment Button API support
 - Webhook support for real-time transaction notifications
 - Simple synchronous client
-- Strict type safety with mypy
+- Type checks with ty and mypy
 - Pydantic data validation
 - Retries for connection failures and payment status checks
 - Comprehensive error handling
@@ -89,6 +89,7 @@ client = ATHMovilClient(
 
 - Create payments
 - Check payment status
+- Search transactions by exact match and report on date ranges (requires a private token)
 - Authorize confirmed payments
 - Cancel payments
 - Process full and partial refunds

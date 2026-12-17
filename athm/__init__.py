@@ -22,6 +22,7 @@ from athm.models import (
     RefundRequest,
     RefundResponse,
     TransactionData,
+    TransactionRecord,
     TransactionResponse,
     TransactionStatus,
 )
@@ -54,6 +55,7 @@ __all__ = [
     "TimeoutError",
     "TransactionData",
     "TransactionError",
+    "TransactionRecord",
     "TransactionResponse",
     "TransactionStatus",
     "ValidationError",

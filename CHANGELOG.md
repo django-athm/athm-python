@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+- Add `search_transactions()` and `transaction_report()` with typed `TransactionRecord` results.
 - Omit echoed merchant tokens from webhook responses and support disabling simulated events.
 - Map phone assignment conflicts (`BTRA_0041`) to `TransactionError`.
 - Require Python 3.11+, HTTPX 0.28.1+ and Pydantic 2.11+. Use uv dependency groups for development.

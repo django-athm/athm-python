@@ -151,9 +151,9 @@ def create_exception_from_response(
     response_data: dict[str, Any], status_code: int
 ) -> ATHMovilError:
     """Create appropriate exception from API response."""
-    message_value = response_data.get("message")
+    message_value = response_data.get("message", response_data.get("description"))
     message: str = message_value if isinstance(message_value, str) else "Unknown error"
-    error_code_value = response_data.get("errorcode")
+    error_code_value = response_data.get("errorcode", response_data.get("errorCode"))
     error_code: str | None = error_code_value if isinstance(error_code_value, str) else None
 
     fallback = InternalServerError if status_code >= 500 else ATHMovilError

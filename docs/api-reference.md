@@ -101,6 +101,49 @@ status = client.find_payment(ecommerce_id="abc123")
 
 ---
 
+#### search_transactions()
+
+Search merchant history by exact match. Both history methods require the private
+token and return `list[TransactionRecord]`, including `[]` when nothing matches.
+
+```python
+matches = client.search_transactions(metadata1="Order-123", total="50.00")
+for record in matches:
+    print(record.date, record.total, record.total_refunded_amount)
+```
+
+Provide at least one nonblank keyword. Evertec combines all supplied filters.
+
+- `reference_number`, `daily_transaction_id`, `metadata1`, `metadata2`, `name`, `email` take exact strings.
+- `phone_number` accepts ten digits or a formatted number such as `(787) 555-1234`.
+- `total` takes a nonnegative decimal string with at most two fractional digits.
+
+Keep the full checkout reference for refunds. History can return a shorter identifier.
+
+#### transaction_report()
+
+```python
+from datetime import datetime
+
+records = client.transaction_report(
+    from_date=datetime(2026, 1, 2, 9),
+    to_date=datetime(2026, 1, 2, 10),
+)
+```
+
+Pass local datetimes without a timezone. The SDK sends whole seconds without
+conversion. The start must precede the end at that precision. Evertec requires
+a GET request with a JSON body, so any proxy must preserve that body.
+
+Each record exposes `transaction_type`, `status`, `date`, `reference_number`,
+and `total`. Money fields use `Decimal`. Missing optional amounts stay `None`.
+Both refund field spellings map to `total_refunded_amount`. An invalid record
+raises `NetworkError` for the entire result. Avoid logging customer data.
+
+[Evertec search and reporting contracts](https://github.com/evertec/athmovil-javascript-api#services)
+
+---
+
 #### wait_for_confirmation()
 
 Wait for customer to confirm payment by polling status.

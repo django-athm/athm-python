@@ -1,6 +1,7 @@
 """Pydantic models for ATH Movil API."""
 
 from athm.models.base import ATHMovilBaseModel
+from athm.models.history import TransactionRecord
 from athm.models.payment import (
     APIError,
     CancelPaymentRequest,
@@ -44,6 +45,7 @@ __all__ = [
     "RefundTransaction",
     "SuccessResponse",
     "TransactionData",
+    "TransactionRecord",
     "TransactionResponse",
     "TransactionStatus",
     "UpdatePhoneRequest",
