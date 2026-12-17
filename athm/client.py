@@ -4,7 +4,7 @@ import json
 import re
 import time
 from datetime import datetime
-from typing import Any, Self
+from typing import Any, NotRequired, Self, TypedDict, Unpack
 
 import httpx
 from pydantic import ValidationError as PydanticValidationError
@@ -12,6 +12,7 @@ from pydantic import ValidationError as PydanticValidationError
 from athm.constants import (
     BASE_URL,
     DEFAULT_HEADERS,
+    DEFAULT_TIMEOUT,
     ENDPOINTS,
     MAX_RETRIES,
     REPORT_URL,
@@ -44,6 +45,13 @@ from athm.models import (
     UpdatePhoneRequest,
     WebhookSubscriptionRequest,
 )
+
+
+class _PaymentOptions(TypedDict):
+    metadata1: str
+    metadata2: str
+    tax: NotRequired[str | None]
+    subtotal: NotRequired[str | None]
 
 
 class ATHMovilClient:
@@ -107,7 +115,7 @@ class ATHMovilClient:
         """Enter context manager."""
         return self
 
-    def __exit__(self, *args: Any) -> None:
+    def __exit__(self, *args: object) -> None:
         """Exit context manager."""
         self.close()
 
@@ -196,7 +204,9 @@ class ATHMovilClient:
         total: str,
         phone_number: str,
         items: list[PaymentItem],
-        **kwargs: Any,
+        *,
+        timeout: str | int = DEFAULT_TIMEOUT,
+        **kwargs: Unpack[_PaymentOptions],
     ) -> PaymentResponse:
         """Create a payment ticket.
 
@@ -204,7 +214,8 @@ class ATHMovilClient:
             total: Total amount (1.00 to 1500.00)
             phone_number: Customer phone number (10 digits)
             items: List of payment items
-            **kwargs: Required metadata1 and metadata2, optional tax, subtotal and timeout.
+            timeout: Payment expiry in seconds (120 to 600).
+            **kwargs: Required metadata1 and metadata2, optional tax and subtotal.
 
         Returns:
             PaymentResponse with ecommerce_id and auth_token
@@ -219,6 +230,7 @@ class ATHMovilClient:
                 total=total,
                 phone_number=phone_number,
                 items=items,
+                timeout=str(timeout),
                 **kwargs,
             )
         except PydanticValidationError as e:

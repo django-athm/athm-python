@@ -55,11 +55,11 @@ pre-commit install
 
 ## Code Style
 
-Pre-commit hooks automatically handle formatting and linting with ruff and mypy. Just commit and they'll run:
+Pre-commit hooks automatically handle formatting and linting with Ruff and ty. Just commit and they'll run:
 
 - **Formatting**: Ruff auto-formats code (PEP 8, 100 char lines)
 - **Linting**: Ruff catches common issues
-- **Type checking**: mypy validates type hints
+- **Type checking**: `uv run ty check athm tests` checks the SDK and test suite
 - **Commit messages**: commitizen validates format
 
 To manually run all checks:

@@ -43,7 +43,6 @@ dev = [
     "pytest-cov",
     "pytest-httpx",
     "ruff",
-    "mypy",
     "pre-commit",
     "commitizen",
     "git-cliff",
@@ -93,6 +92,7 @@ fix = true
 
 [tool.ruff.lint]
 select = [
+    "ANN",  # Require annotations on library and test functions
     "E",    # pycodestyle errors
     "W",    # pycodestyle warnings
     "F",    # pyflakes
@@ -124,23 +124,15 @@ known-first-party = ["athm"]
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
-# MyPy configuration
-[tool.mypy]
-python_version = "3.11"
-strict = true
-warn_return_any = true
-warn_unused_configs = true
-disallow_untyped_defs = true
-disallow_any_unimported = false
-no_implicit_optional = true
-check_untyped_defs = true
-warn_redundant_casts = true
-warn_unused_ignores = true
-warn_no_return = true
-show_error_codes = true
-namespace_packages = true
-pretty = true
-plugins = ["pydantic.mypy"]
+[tool.ty.rules]
+blanket-ignore-comment = "error"
+missing-type-argument = "error"
+possibly-missing-attribute = "error"
+possibly-missing-import = "error"
+possibly-unresolved-reference = "error"
+pydantic-discarded-extra-argument = "error"
+unsound-assignment = "error"
+unsound-return = "error"
 
 # Commitizen configuration
 [tool.commitizen]

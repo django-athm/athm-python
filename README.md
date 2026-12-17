@@ -18,7 +18,7 @@ A modern, type-safe Python library for the ATH Móvil payment platform.
 - Full ATH Móvil Payment Button API support
 - Webhook support for real-time transaction notifications
 - Simple synchronous client
-- Type checks with ty and mypy
+- Type checks with ty
 - Pydantic data validation
 - Retries for connection failures and payment status checks
 - Comprehensive error handling
@@ -200,7 +200,7 @@ uv run pytest
 ```bash
 uv run ruff format
 uv run ruff check
-uv run mypy athm
+uv run ty check athm tests
 ```
 
 ## Requirements

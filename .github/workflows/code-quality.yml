@@ -30,9 +30,6 @@ jobs:
       - name: Check library and test types
         run: uv run ty check athm tests
 
-      - name: Run mypy type checker
-        run: uv run mypy athm
-
       - name: Verify py.typed marker
         run: |
           if [ ! -f "athm/py.typed" ]; then
