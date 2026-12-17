@@ -1,6 +1,6 @@
 """ATH Móvil Unofficial Library.
 
-A modern Python library for integrating with the ATH Móvil payment API.
+Payments, refunds, transaction history and webhooks for ATH Business.
 """
 
 from athm.client import ATHMovilClient
@@ -35,7 +35,7 @@ from athm.webhooks import (
     parse_webhook,
 )
 
-__version__ = "0.4.1"
+__version__ = "0.5.0"
 __author__ = "Raúl Negrón-Otero"
 __email__ = "raul.esteban.negron@gmail.com"
 

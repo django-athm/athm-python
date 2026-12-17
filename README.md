@@ -74,10 +74,10 @@ with ATHMovilClient(
 
 ## Documentation
 
-- [Install and validate a payment offline](docs/installation.md)
-- [Collect a payment, issue a refund, or receive webhooks](docs/guide.md)
-- [Client methods and return types](docs/api-reference.md)
-- [Recover from timeouts and API errors](docs/errors.md)
+- [Install and validate a payment offline](https://github.com/django-athm/athm-python/blob/main/docs/installation.md)
+- [Collect a payment, issue a refund, or receive webhooks](https://github.com/django-athm/athm-python/blob/main/docs/guide.md)
+- [Client methods and return types](https://github.com/django-athm/athm-python/blob/main/docs/api-reference.md)
+- [Recover from timeouts and API errors](https://github.com/django-athm/athm-python/blob/main/docs/errors.md)
 - [Published documentation](https://athm-python.readthedocs.io/en/latest/)
 
 ## Development
@@ -92,4 +92,4 @@ uv run mkdocs build --strict
 ```
 
 The tests mock HTTP requests. They need no merchant credentials.
-See [Contributing](CONTRIBUTING.md) and the [MIT license](LICENSE).
+See [Contributing](https://github.com/django-athm/athm-python/blob/main/CONTRIBUTING.md) and the [MIT license](https://github.com/django-athm/athm-python/blob/main/LICENSE).

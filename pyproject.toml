@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "athm"
-version = "0.4.1"
-description = "A modern Python library for the ATH Móvil payment API"
+version = "0.5.0"
+description = "Python client for ATH Móvil payments, refunds, transaction history and webhooks"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -45,7 +45,6 @@ dev = [
     "ruff",
     "pre-commit",
     "commitizen",
-    "git-cliff",
     "bandit",
     "ty>=1.4.0",
 ]
@@ -137,7 +136,7 @@ unsound-return = "error"
 # Commitizen configuration
 [tool.commitizen]
 name = "cz_conventional_commits"
-version = "0.4.1"
+version = "0.5.0"
 version_files = [
     "athm/__init__.py:__version__",
     "pyproject.toml:version",

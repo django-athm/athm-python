@@ -1,11 +1,7 @@
 # Installation
 
-This checkout requires Python 3.11 or later. Install the published package with
-`python -m pip install athm` or add it to a project with `uv add athm`.
-
-Version 0.4.1 lacks `search_transactions()` and `transaction_report()`.
-To use this checkout, run `uv sync --locked` from the repository root.
-Run the examples with `uv run python`.
+Use Python 3.11 or later. Install the package with `python -m pip install athm`
+or add it to a project with `uv add athm`.
 
 ## Verify the installation offline
 
