@@ -1,4 +1,4 @@
-# ATH Móvil for Python
+# ATH Móvil Unofficial Python Library
 
 ![PyPI - Version](https://img.shields.io/pypi/v/athm)
 [![Python Versions](https://img.shields.io/pypi/pyversions/athm.svg)](https://pypi.org/project/athm/)
@@ -7,9 +7,21 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Tests](https://github.com/django-athm/athm-python/actions/workflows/test.yml/badge.svg)](https://github.com/django-athm/athm-python/actions/workflows/test.yml)
 
-`athm` is an unofficial Python client for ATH Business. Use it to request and authorize payments, issue refunds, and parse webhook notifications. It uses HTTPX for synchronous requests and Pydantic for validation.
+A typed Python client for accepting ATH Móvil payments through ATH Business.
 
-ATH Móvil and Evertec do not maintain or endorse this project.
+> **Note**: This project is independent of ATH Móvil and Evertec.
+> See Evertec's [Payment Button API](https://github.com/evertec/ATHM-Payment-Button-API) for the official documentation.
+
+> Developed with AI assistance using Claude Code and Codex.
+
+## Features
+
+- Create, track, authorize, and cancel payments
+- Issue full and partial refunds
+- Subscribe to webhooks and parse incoming events
+- Search transactions and generate date-range reports on this branch
+- Synchronous HTTPX client with Pydantic validation and type checking with ty
+- Automatic retries for connection failures and read-only lookups
 
 ## Installation
 
@@ -17,12 +29,13 @@ ATH Móvil and Evertec do not maintain or endorse this project.
 python -m pip install athm
 ```
 
-The command installs the [published package](https://pypi.org/project/athm/).
-This branch requires Python 3.11 or later and adds transaction search and reports.
-Those methods are absent from 0.4.1. To try the branch, run `uv sync --locked`
-in a checkout and use `uv run python`.
+Or with uv:
 
-## Check a payment
+```bash
+uv add athm
+```
+
+## Quick Start
 
 Set `ATHM_PUBLIC_TOKEN` and `ATHM_ECOMMERCE_ID` in your environment.
 This example reads an existing ticket without sending a new request to the customer.
@@ -45,6 +58,9 @@ Keep the full payment reference for refunds.
 ## Find an order
 
 Search and reports require both merchant tokens. Run this on your server.
+
+> Version 0.4.1 on PyPI does not include these methods. To try them with Python
+> 3.11 or later, run `uv sync --locked` in this checkout and use `uv run python`.
 
 ```python
 import os
@@ -80,5 +96,3 @@ uv run mkdocs build --strict
 
 The tests mock HTTP requests. They need no merchant credentials.
 See [Contributing](CONTRIBUTING.md) and the [MIT license](LICENSE).
-
-Development credits include Claude Code and Codex.
