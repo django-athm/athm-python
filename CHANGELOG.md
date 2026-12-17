@@ -5,12 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v0.5.0 (2026-12-17)
 
-_Initial release - see Unreleased section above for features_
+### Transaction history
 
-[Unreleased]: https://github.com/django-athm/athm-python/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/django-athm/athm-python/releases/tag/v0.1.0
+- Search by reference, daily transaction ID, customer details, total or metadata with `search_transactions()`.
+- Fetch a date range with `transaction_report()`. Both methods require the private token and return a list of `TransactionRecord` objects.
 
+### Changes for existing users
+
+- Python 3.11, HTTPX 0.28.1 and Pydantic 2.11 are the new minimum versions.
+- Payment expiry must be 120 to 600 seconds. Payment totals, subtotals, order taxes and refunds reject fractional cents.
+- After a read timeout, check the payment status before retrying a write. The SDK no longer retries writes with an uncertain outcome.
+- Webhook subscription responses omit merchant tokens. Set `simulated=False` to disable test events.
+- Assigning a phone number to a ticket that already has one raises `TransactionError` with code `BTRA_0041`.
+
+### Fixes
+
+- Include nullable item fields in checkout requests and count request time when polling.
+- Accept both spellings of daily transaction IDs and preserve the original webhook dictionary.
+
+[Full comparison](https://github.com/django-athm/athm-python/compare/v0.4.1...v0.5.0)
 
 ## v0.4.1 (2025-12-10)
 

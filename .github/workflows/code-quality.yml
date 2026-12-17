@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -12,29 +11,24 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           enable-cache: true
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
       - name: Install dependencies
-        run: uv sync --all-extras --dev
+        run: uv sync --locked
 
       - name: Run Ruff linter
-        run: uv run ruff check athm tests
+        run: uv run ruff check --no-fix athm tests
 
       - name: Run Ruff formatter
         run: uv run ruff format --check athm tests
 
-      - name: Run mypy type checker
-        run: uv run mypy athm
+      - name: Check library and test types
+        run: uv run ty check athm tests
 
       - name: Verify py.typed marker
         run: |
