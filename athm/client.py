@@ -57,11 +57,11 @@ class _PaymentOptions(TypedDict):
 class ATHMovilClient:
     """Client for interacting with ATH Móvil Payment API.
 
-    This client provides synchronous methods for all ATH Móvil API operations.
+    Use this synchronous client for checkout, refunds, history and webhook subscriptions.
 
     Attributes:
         public_token: Your ATH Business public token
-        private_token: Your ATH Business private token (optional, required for refunds)
+        private_token: Required for refunds, history and webhook subscriptions.
         base_url: API base URL (defaults to production)
         timeout: Request timeout in seconds
         max_retries: Maximum number of retry attempts

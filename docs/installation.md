@@ -1,132 +1,47 @@
 # Installation
 
-!!! danger "No Test Environment Available"
-    **Important**: ATH Móvil does not provide a sandbox or test environment. All API calls are made to the production environment with real money transactions. You must have:
+This checkout requires Python 3.11 or later. Install the published package with
+`python -m pip install athm` or add it to a project with `uv add athm`.
 
-    - An active ATH Business account with a registered payment card
-    - An active ATH Móvil personal account (separate from business account)
-    - Different payment cards for your business and personal accounts
+Version 0.4.1 lacks `search_transactions()` and `transaction_report()`.
+To use this checkout, run `uv sync --locked` from the repository root.
+Run the examples with `uv run python`.
 
-    When testing, you will create real payment requests that require actual confirmation and cancellation.
+## Verify the installation offline
 
-## Prerequisites
-
-- Python 3.11 or higher
-- **ATH Business account** with API credentials
-- **ATH Móvil personal account** for testing (must use different payment card than business account)
-
-## Install the Package
-
-### Using pip
-
-```bash
-pip install athm
-```
-
-### Using uv (recommended for modern projects)
-
-```bash
-uv add athm
-```
-
-### Verify Installation
+The following example validates an order locally. It needs no account or network access.
 
 ```python
 import athm
-print(athm.__version__)
-```
 
-## Get Your API Credentials
-
-To use the ATH Móvil API, you need API tokens from ATH Business.
-
-### 1. Sign Up for ATH Business
-
-1. Visit [ATH Business](https://athmovilbusiness.com/) or directly download the app
-2. Create an account or log in
-3. Complete merchant verification
-
-### 2. Obtain API Tokens
-
-Once your account is verified:
-
-1. Navigate to **Settings** > **API Credentials**
-2. Obtain your **Public Token** (required for all operations)
-3. Obtain your **Private Token** (required for refunds only)
-
-!!! warning "Keep Tokens Secret"
-    Never commit your tokens to version control. Always use environment variables or secure secret management.
-
-### Token Types
-
-| Token Type | Required For | Permissions |
-|------------|--------------|-------------|
-| **Public Token** | All payment operations | Create, check, authorize, cancel payments |
-| **Private Token** | Refunds only | Process refunds on completed payments |
-
-!!! warning "Token Expiration"
-    Tokens can expire. When you receive `token.expired` or `BTRA_0401`/`BTRA_0402`/`BTRA_0403` errors, generate new tokens from the ATH Business portal.
-
-## Configure Environment Variables
-
-### Create a `.env` file
-
-```bash
-# .env
-ATHM_PUBLIC_TOKEN=your_public_token_here
-ATHM_PRIVATE_TOKEN=your_private_token_here  # Optional, only for refunds
-```
-
-### Using python-dotenv (recommended)
-
-```bash
-pip install python-dotenv
-```
-
-```python
-from dotenv import load_dotenv
-from athm import ATHMovilClient
-import os
-
-# Load .env file
-load_dotenv()
-
-client = ATHMovilClient(
-    public_token=os.getenv("ATHM_PUBLIC_TOKEN"),
-    private_token=os.getenv("ATHM_PRIVATE_TOKEN")
+item = athm.PaymentItem(name="Coffee", description="One bag", quantity="1", price="5.00")
+order = athm.PaymentRequest(
+    public_token="offline-example",
+    phone_number="7875550100",
+    items=[item],
+    metadata1="Order-123",
+    metadata2="Web",
+    total="5.00",
 )
+print(athm.__version__, order.total)
 ```
 
-## Test Your Setup
+## Configure credentials
 
-```python
-from athm import ATHMovilClient
-import os
+Get your merchant tokens in ATH Business settings. Store them in your server's
+secret manager or environment. The examples read these variables with `os.environ`.
+The SDK does not load a `.env` file.
 
-client = ATHMovilClient(public_token=os.getenv("ATHM_PUBLIC_TOKEN"))
+| Credential | When you need it |
+| --- | --- |
+| `ATHM_PUBLIC_TOKEN` | Pass it to every client. It identifies your business. |
+| `ATHM_PRIVATE_TOKEN` | Add it for refunds, transaction history and webhook subscriptions. |
+| Ticket `auth_token` | The client remembers it after payment creation. Another instance needs it for authorization or phone assignment. |
 
-try:
-    payment = client.create_payment(
-        metadata1="Order-123",
-        metadata2="Web",
-        total="1.00",
-        phone_number="7875551234",
-        items=[{"name": "Test", "description": "Test", "quantity": "1", "price": "1.00"}]
-    )
-    print(f"Success! Payment ID: {payment.data.ecommerce_id}")
+Keep the private token and ticket tokens out of browser code, logs and source control.
+Parsing an incoming webhook requires no tokens.
 
-    client.cancel_payment(payment.data.ecommerce_id)
-    print("Test payment cancelled")
-except Exception as e:
-    print(f"Error: {e}")
-finally:
-    client.close()
-```
-
-## Next Steps
-
-Now that you're set up, learn how to:
-
-- **[Process a payment](guide.md)** - Complete payment flow with diagrams
-- **[Handle errors](errors.md)** - Robust error handling
-- **[Use the API](api-reference.md)** - Full API reference
+!!! warning "Live requests"
+    The client contacts production by default. Creating a ticket can notify a real customer.
+    Authorization moves money. Use the [checkout guide](guide.md) only with a consenting payer.
+    The repository tests use mocked HTTP responses.

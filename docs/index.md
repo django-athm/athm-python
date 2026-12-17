@@ -1,80 +1,30 @@
-# ATH Móvil Unofficial Library
+# ATH Móvil for Python
 
-A modern, type-safe Python library for integrating ATH Móvil payments into your application.
+`athm` is a synchronous Python client for ATH Business. It runs on your server.
+This community project has no affiliation with ATH Móvil or Evertec.
 
-ATH Móvil is Puerto Rico's leading mobile payment platform. This library provides a simple, Pythonic interface to create payments, check status, and process refunds.
+## Choose a task
 
-!!! warning "Third-Party Library"
-    This is an unofficial, third-party library and is not affiliated with, endorsed by, or supported by ATH Móvil or EVERTEC. For official API documentation, see the [ATH Móvil Payment Button API](https://github.com/evertec/ATHM-Payment-Button-API).
+| Task | Start here |
+| --- | --- |
+| Check your setup without contacting ATH Móvil | [Installation](installation.md) |
+| Request a payment and verify the charge | [Checkout](guide.md#collect-a-payment) |
+| Return part or all of a payment | [Refunds](guide.md#refund-a-payment) |
+| Find a past payment by order ID or date | [Transaction history](api-reference.md#search_transactions) |
+| Receive payment and refund notifications | [Webhooks](guide.md#webhooks) |
+| Decide what to do after a timeout | [Error handling](errors.md) |
 
-## Quick Start
+## Which identifier do I need?
 
-### Installation
+| Value | Use |
+| --- | --- |
+| `payment.data.ecommerce_id` | Check the ticket, wait for confirmation, authorize it or cancel it. |
+| `payment.data.auth_token` | Authorize the ticket if you use a different client instance. Keep it secret. |
+| `receipt.reference_number` | Refund the completed payment. Save the full value from authorization. |
+| `metadata1`, `metadata2` | Match a ticket to your own order or store. |
 
-```bash
-pip install athm
-```
+## Evertec documentation
 
-or
-
-```bash
-uv add athm
-```
-
-### Example
-
-```python
-from athm import ATHMovilClient
-
-# Initialize client
-client = ATHMovilClient(public_token="YOUR_PUBLIC_TOKEN")
-
-# Create payment
-payment = client.create_payment(
-    metadata1="Order-123",
-    metadata2="Web",
-    total="5.00",
-    phone_number="7875551234",
-    items=[
-        {
-            "name": "Product Name",
-            "description": "Product Description",
-            "quantity": "1",
-            "price": "5.00",
-        }
-    ],
-)
-
-# Wait for customer confirmation
-client.wait_for_confirmation(payment.data.ecommerce_id)
-
-# Authorize payment
-result = client.authorize_payment(payment.data.ecommerce_id)
-print(f"Payment completed! Reference: {result.data.reference_number}")
-```
-
-## Features
-
-- **Type-safe**: Full type hints and Pydantic validation
-- **Simple API**: Pythonic interface, sensible defaults
-- **Automatic retries**: Exponential backoff for connection failures and payment status checks
-- **Comprehensive errors**: Specific exceptions for each error type
-- **Well-tested**: Comprehensive test suite with high coverage
-
-## Next Steps
-
-- **[Installation Guide](installation.md)** - Get your tokens and set up
-- **[Payment Flow Guide](guide.md)** - Complete walkthrough with diagrams
-- **[API Reference](api-reference.md)** - Client methods and models
-- **[Error Handling](errors.md)** - All error codes and solutions
-
-## Requirements
-
-- Python 3.11+
-- ATH Business account with API credentials
-
-## Links
-
-- [GitHub Repository](https://github.com/django-athm/athm-python)
-- [Official ATH Móvil API](https://github.com/evertec/ATHM-Payment-Button-API)
-- [PyPI Package](https://pypi.org/project/athm/)
+- [Payment Button REST API](https://github.com/evertec/ATHM-Payment-Button-API)
+- [Transaction search and reports](https://github.com/evertec/athmovil-javascript-api#services)
+- [ATH Business webhooks](https://github.com/evertec/athmovil-webhooks)

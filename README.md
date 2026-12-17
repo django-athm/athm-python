@@ -1,4 +1,4 @@
-# ATH Móvil Unofficial Python Library
+# ATH Móvil for Python
 
 ![PyPI - Version](https://img.shields.io/pypi/v/athm)
 [![Python Versions](https://img.shields.io/pypi/pyversions/athm.svg)](https://pypi.org/project/athm/)
@@ -7,212 +7,78 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Tests](https://github.com/django-athm/athm-python/actions/workflows/test.yml/badge.svg)](https://github.com/django-athm/athm-python/actions/workflows/test.yml)
 
-A modern, type-safe Python library for the ATH Móvil payment platform.
+`athm` is an unofficial Python client for ATH Business. Use it to request and authorize payments, issue refunds, and parse webhook notifications. It uses HTTPX for synchronous requests and Pydantic for validation.
 
-> **Note**: This is an unofficial, third-party library and is not affiliated with, endorsed by, or supported by ATH Móvil or EVERTEC. For official API documentation, see the [ATH Móvil Payment Button API](https://github.com/evertec/ATHM-Payment-Button-API).
-
-> Developed with AI assistance using Claude Code (claude.ai)
-
-## Features
-
-- Full ATH Móvil Payment Button API support
-- Webhook support for real-time transaction notifications
-- Simple synchronous client
-- Type checks with ty
-- Pydantic data validation
-- Retries for connection failures and payment status checks
-- Comprehensive error handling
+ATH Móvil and Evertec do not maintain or endorse this project.
 
 ## Installation
 
 ```bash
-pip install athm
+python -m pip install athm
 ```
 
-Or with uv:
+The command installs the [published package](https://pypi.org/project/athm/).
+This branch requires Python 3.11 or later and adds transaction search and reports.
+Those methods are absent from 0.4.1. To try the branch, run `uv sync --locked`
+in a checkout and use `uv run python`.
 
-```bash
-uv add athm
-```
+## Check a payment
 
-## Quick Start
-
-```python
-from athm import ATHMovilClient
-
-# Note: private token is required for refunds and webhook subscriptions
-client = ATHMovilClient(public_token="your_public_token", private_token="your_private_token")
-
-payment = client.create_payment(
-    metadata2="Web",
-    total="5.00",
-    phone_number="7875551234",
-    metadata1="Order #123",
-    items=[
-        {
-            "name": "Product Name",
-            "description": "Product Description",
-            "quantity": "1",
-            "price": "5.00",
-        }
-    ],
-)
-
-# Wait for customer confirmation
-client.wait_for_confirmation(payment.data.ecommerce_id)
-
-# Authorize payment
-payment_result = client.authorize_payment(payment.data.ecommerce_id)
-print(f"Payment completed: {payment_result.data.reference_number}")
-
-# Refund the payment (requires a client initialized with private token)
-refund_result = client.refund_payment(
-    reference_number=payment_result.data.reference_number,
-    amount="5.00",
-)
-```
-
-## Configuration
-
-Get your credentials from your ATH Business account settings.
+Set `ATHM_PUBLIC_TOKEN` and `ATHM_ECOMMERCE_ID` in your environment.
+This example reads an existing ticket without sending a new request to the customer.
 
 ```python
 import os
 
-client = ATHMovilClient(
+from athm import ATHMovilClient
+
+with ATHMovilClient(public_token=os.environ["ATHM_PUBLIC_TOKEN"]) as client:
+    payment = client.find_payment(os.environ["ATHM_ECOMMERCE_ID"])
+    if payment.data is not None:
+        print(payment.data.ecommerce_status)
+```
+
+A customer confirmation puts the ticket in `CONFIRM`. Call `authorize_payment()` to
+collect the payment. Verify `COMPLETED` and the expected total before fulfilling the order.
+Keep the full payment reference for refunds.
+
+## Find an order
+
+Search and reports require both merchant tokens. Run this on your server.
+
+```python
+import os
+
+from athm import ATHMovilClient
+
+with ATHMovilClient(
     public_token=os.environ["ATHM_PUBLIC_TOKEN"],
-    private_token=os.getenv("ATHM_PRIVATE_TOKEN"),  # Required for refunds
-)
-```
-
-## Supported Operations
-
-- Create payments
-- Check payment status
-- Search transactions by exact match and report on date ranges (requires a private token)
-- Authorize confirmed payments
-- Cancel payments
-- Process full and partial refunds
-- Assign a phone number to a ticket without one
-- Subscribe to webhook notifications
-- Parse and validate webhook payloads
-
-## Error Handling
-
-```python
-from athm.exceptions import ValidationError, ATHMovilError
-
-try:
-    payment = client.create_payment(
-        metadata1="Order-123",
-        metadata2="Web",
-        total="5.00",
-        phone_number="7875551234",  # Customer's phone number with ATH Móvil account
-        items=[{"name": "Test", "description": "Test", "quantity": "1", "price": "5.00"}],
-    )
-except ValidationError as e:
-    print(f"Invalid data: {e}")
-except ATHMovilError as e:
-    print(f"Error: {e}")
-```
-
-## Context Manager
-
-```python
-with ATHMovilClient(public_token="token") as client:
-    payment = client.create_payment(
-        metadata1="Order-123",
-        metadata2="Web",
-        total="5.00",
-        phone_number="7875551234",  # Customer's phone number with ATH Móvil account
-        items=[{"name": "Test", "description": "Test", "quantity": "1", "price": "5.00"}],
-    )
-    # Client is automatically closed when exiting the context
-```
-
-## Webhooks
-
-Subscribe to real-time transaction notifications:
-
-```python
-# Subscribe to webhooks (requires private token)
-client = ATHMovilClient(
-    public_token="your_public_token",
-    private_token="your_private_token",
-)
-
-client.subscribe_webhook(
-    listener_url="https://yoursite.com/webhook",
-    payment_received_event=True,
-    refund_sent_event=True,
-    ecommerce_payment_received_event=True,
-    ecommerce_payment_cancelled_event=True,
-    ecommerce_payment_expired_event=True,
-)
-```
-
-Parse incoming webhook payloads in your endpoint:
-
-```python
-from athm.webhooks import parse_webhook, WebhookEventType, WebhookStatus
-
-@app.post("/webhook")
-async def handle_webhook(request: Request):
-    payload = await request.json()
-    event = parse_webhook(payload)
-
-    if event.status == WebhookStatus.COMPLETED:
-        if event.transaction_type == WebhookEventType.PAYMENT:
-            # Standard payment completed
-            print(f"Payment received: {event.reference_number} for ${event.total}")
-        elif event.transaction_type == WebhookEventType.ECOMMERCE:
-            # eCommerce payment completed
-            print(f"Order {event.ecommerce_id} completed: ${event.total}")
-        elif event.transaction_type == WebhookEventType.REFUND:
-            # Refund processed
-            print(f"Refund sent: {event.reference_number}")
-
-    elif event.status == WebhookStatus.CANCELLED:
-        print(f"Transaction cancelled: {event.ecommerce_id}")
-
-    elif event.status == WebhookStatus.EXPIRED:
-        print(f"Transaction expired: {event.ecommerce_id}")
-
-    return {"status": "ok"}
+    private_token=os.environ["ATHM_PRIVATE_TOKEN"],
+) as client:
+    for record in client.search_transactions(metadata1="Order-123"):
+        print(record.date, record.total, record.total_refunded_amount)
 ```
 
 ## Documentation
 
-- [Full Documentation](https://athm-python.readthedocs.io)
-- [API Reference](https://athm-python.readthedocs.io/en/latest/api-reference/)
+- [Install and validate a payment offline](docs/installation.md)
+- [Collect a payment, issue a refund, or receive webhooks](docs/guide.md)
+- [Client methods and return types](docs/api-reference.md)
+- [Recover from timeouts and API errors](docs/errors.md)
+- [Published documentation](https://athm-python.readthedocs.io/en/latest/)
 
 ## Development
 
 ```bash
-git clone https://github.com/django-athm/athm-python.git
-cd athm-python
 uv sync --locked
 uv run pytest
-```
-
-### Code Quality
-
-```bash
-uv run ruff format
-uv run ruff check
 uv run ty check athm tests
+uv run ruff check --no-fix athm tests
+uv run ruff format --check athm tests
+uv run mkdocs build --strict
 ```
 
-## Requirements
+The tests mock HTTP requests. They need no merchant credentials.
+See [Contributing](CONTRIBUTING.md) and the [MIT license](LICENSE).
 
-- Python 3.11+
-- httpx
-- pydantic
-
-## Contributing
-
-Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for details.
-
-## License
-
-MIT License - see [LICENSE](LICENSE) for details.
+Development credits include Claude Code and Codex.
