@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -28,8 +27,8 @@ jobs:
       - name: Run Ruff formatter
         run: uv run ruff format --check athm tests
 
-      - name: Run mypy type checker
-        run: uv run mypy athm
+      - name: Check library and test types
+        run: uv run ty check athm tests
 
       - name: Verify py.typed marker
         run: |

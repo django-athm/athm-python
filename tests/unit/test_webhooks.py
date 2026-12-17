@@ -1,11 +1,12 @@
 from decimal import Decimal
 
 import pytest
+from pytest_httpx import HTTPXMock
 
 from athm import ATHMovilClient, AuthenticationError, ValidationError, parse_webhook
 
 
-def test_event_variants_preserve_original_payload():
+def test_event_variants_preserve_original_payload() -> None:
     standard = {
         "transactionType": "payment",
         "status": "completed",
@@ -31,6 +32,7 @@ def test_event_variants_preserve_original_payload():
         original = payload.copy()
         event = parse_webhook(payload)
         assert payload == original
+        assert event.subtotal is not None and event.tax is not None
         assert event.subtotal + event.tax == event.total == Decimal("3")
     assert parse_webhook(standard).daily_transaction_id == "0001"
     assert (event.status, event.transaction_date, event.phone_number) == ("cancelled", None, "0")
@@ -44,7 +46,7 @@ def test_event_variants_preserve_original_payload():
     assert error.value.errors[0].field == "items.0.price"
 
 
-def test_subscription_requires_credentials_and_https(httpx_mock):
+def test_subscription_requires_credentials_and_https(httpx_mock: HTTPXMock) -> None:
     listener = "https://example.com/athm"
     with ATHMovilClient("public") as client, pytest.raises(AuthenticationError):
         client.subscribe_webhook(listener)

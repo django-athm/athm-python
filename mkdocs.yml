@@ -1,5 +1,5 @@
-site_name: ATH Móvil Python Unofficial Library
-site_description: A modern Python library for the ATH Móvil payment platform
+site_name: ATH Móvil for Python
+site_description: Request payments, issue refunds and search ATH Business transactions with Python
 site_author: Raúl Negrón-Otero
 site_url: https://athm-python.readthedocs.io
 
@@ -57,11 +57,11 @@ markdown_extensions:
 
 nav:
   - Home: index.md
-  - Getting Started:
+  - Getting started:
     - Installation: installation.md
-    - Payment Flow Guide: guide.md
+    - Payment guide: guide.md
   - Reference:
-    - API Reference: api-reference.md
-    - Error Handling: errors.md
+    - API reference: api-reference.md
+    - Error handling: errors.md
 
-copyright: Copyright &copy; 2025 - Raúl Negrón-Otero
+copyright: Copyright &copy; 2025 Raúl Negrón-Otero

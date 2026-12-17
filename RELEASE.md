@@ -1,44 +1,29 @@
-# Release Workflow
+# Release athm
 
-## Quick Start
+1. Update the package and Commitizen versions in `pyproject.toml` and `athm/__init__.py`. Run `uv lock`.
+2. Add a section titled `## vX.Y.Z (YYYY-MM-DD)` to `CHANGELOG.md`. Include any migration steps.
+3. Run `uv run pytest`, `uv run pre-commit run --all-files`, `uv run mkdocs build --strict` and `uv build --no-sources`.
+4. Merge the reviewed changes into `main`. Check that the commit you intend to release matches the tested tree.
 
-### Daily Development
-Use conventional commits:
-```bash
-git commit -m "feat: add new feature"    # New feature
-git commit -m "fix: resolve bug"         # Bug fix
-git commit -m "docs: update readme"      # Documentation
-```
+To test publishing, run the Release workflow manually. Manual runs target TestPyPI only.
 
-### Making a Release
+## Publish
 
-```bash
-# 1. Update version (from main branch)
-cz bump
-
-# 2. Push to GitHub
-git push && git push --tags
-
-# 3. Done! GitHub Actions handles the rest
-```
-
-The automation will:
-- Update version in code
-- Generate CHANGELOG
-- Create GitHub Release
-- Publish to PyPI (after approval)
-
-### Test Release (Optional)
-
-Test on TestPyPI first:
-1. Go to GitHub Actions → "Release" workflow
-2. Click "Run workflow" → Enter version
-3. Install: `pip install -i https://test.pypi.org/simple/ athm==VERSION`
-
-### If Something Goes Wrong
+Fetch the merged commit and push only its release tag.
 
 ```bash
-# Delete tag and try again
-git tag -d vX.Y.Z
-git push origin :refs/tags/vX.Y.Z
+git fetch origin main
+git switch main
+git merge --ff-only origin/main
+tag="v$(uv run --locked python -c 'import athm; print(athm.__version__)')"
+git tag -a "$tag" -m "Release $tag"
+git push origin "$tag"
 ```
+
+The Release workflow tests the package, checks the tag and publishes to PyPI
+with trusted publishing. It then attaches the same distributions to a GitHub
+release with the matching changelog section.
+
+Verify the published version in a clean environment. Check the package hashes
+and the documentation build. If a job fails, inspect PyPI before retrying.
+Rerun only failed jobs. Never move a published tag or reuse a published version.
