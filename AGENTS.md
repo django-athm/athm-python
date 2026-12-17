@@ -14,6 +14,7 @@ Run these commands from the repository root.
 - `uv run pytest` runs the full suite and generates coverage reports.
 - `uv run ruff check athm tests` checks lint rules and applies configured fixes.
 - `uv run ruff format athm tests` formats source and tests.
+- `uv run ty check athm tests` checks the library and tests.
 - `uv run mypy athm` checks package types in strict mode.
 - `uv run mkdocs serve` previews the documentation locally.
 - `uv build` creates a wheel and source distribution in `dist/`.

@@ -48,6 +48,7 @@ dev = [
     "commitizen",
     "git-cliff",
     "bandit",
+    "ty>=1.4.0",
 ]
 docs = ["mkdocs<2", "pymdown-extensions"]
 

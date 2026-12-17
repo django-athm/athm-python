@@ -1,5 +1,6 @@
 import json
 from decimal import Decimal
+from typing import Any
 from unittest.mock import patch
 
 import httpx
@@ -23,7 +24,6 @@ ORDER = {
     "phone_number": "7871234567",
     "metadata1": "shop",
     "metadata2": "order",
-    "items": [],
 }
 
 
@@ -88,12 +88,13 @@ def test_checkout(httpx_mock):
         json=completed,
     )
     with ATHMovilClient("merchant") as client, patch("athm.client.time.sleep"):
-        ticket = client.create_payment(**{**ORDER, "items": [item]}).data.ecommerce_id
+        ticket = client.create_payment(items=[item], **ORDER).data.ecommerce_id
         with pytest.raises(TransactionError) as conflict:
             client.update_phone_number(ticket, ORDER["phone_number"])
         assert conflict.value.error_code == "BTRA_0041"
         assert client.wait_for_confirmation(ticket)
         receipt = client.authorize_payment(ticket).data
+        assert receipt is not None
         assert (receipt.reference_number, receipt.net_amount, receipt.daily_transaction_id) == (
             "ref",
             Decimal("9.40"),
@@ -115,7 +116,7 @@ def test_cancellation_revokes_cached_authorization(httpx_mock):
     )
     httpx_mock.add_response(json=transaction("CANCEL"))
     with ATHMovilClient("merchant") as client:
-        client.create_payment(**ORDER)
+        client.create_payment(items=[], **ORDER)
         client.cancel_payment("ticket")
         with pytest.raises(TransactionError, match="cancelled"):
             client.wait_for_confirmation("ticket")
@@ -177,9 +178,8 @@ def test_partial_refund(httpx_mock):
         assert result.original_transaction.reference_number == "ref"
         assert result.refund.daily_transaction_id == "0107"
         assert result.original_transaction.daily_transaction_id == "0106"
-        assert (
-            result.original_transaction.total_refunded_amount - result.refund.refunded_amount == 2
-        )
+        assert result.original_transaction.total_refunded_amount == Decimal("3.20")
+        assert result.refund.refunded_amount == Decimal("1.20")
 
 
 @pytest.mark.parametrize(
@@ -222,8 +222,9 @@ def test_invalid_orders_fail_before_sending(httpx_mock):
             {"phone_number": "123"},
             {"items": [{"name": "a", "description": "b", "price": "-1", "quantity": 1.5}]},
         ]:
+            invalid: dict[str, Any] = {**ORDER, "items": [], **changes}
             with pytest.raises(ValidationError) as error:
-                client.create_payment(**{**ORDER, **changes})
+                client.create_payment(**invalid)
             assert error.value.errors
         assert {e.field for e in error.value.errors} == {"items.0.price", "items.0.quantity"}
         for amount in ("0.001", "0", "Infinity", "oops"):

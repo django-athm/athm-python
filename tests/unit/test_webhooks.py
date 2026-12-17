@@ -31,6 +31,7 @@ def test_event_variants_preserve_original_payload():
         original = payload.copy()
         event = parse_webhook(payload)
         assert payload == original
+        assert event.subtotal is not None and event.tax is not None
         assert event.subtotal + event.tax == event.total == Decimal("3")
     assert parse_webhook(standard).daily_transaction_id == "0001"
     assert (event.status, event.transaction_date, event.phone_number) == ("cancelled", None, "0")
